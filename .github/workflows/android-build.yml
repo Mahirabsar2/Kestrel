@@ -52,8 +52,10 @@ jobs:
           gzip -t "$RUNNER_TEMP/KestrelProject.tar.gz"
           tar -tzf "$RUNNER_TEMP/KestrelProject.tar.gz" >/dev/null
           tar -xzf "$RUNNER_TEMP/KestrelProject.tar.gz" -C "$GITHUB_WORKSPACE"
-          # WorkManager 2.9.1 supports the requested compileSdk 34 baseline.
+          # Keep SDK 34 compatibility for the requested Android target baseline.
           sed -i 's/work = "2.10.0"/work = "2.9.1"/' gradle/libs.versions.toml
+          # Android resource names cannot be Java reserved words.
+          find app/src/main/res -path '*/values*/strings.xml' -exec sed -i 's/name="continue"/name="continue_action"/g; s/name="import"/name="import_action"/g' {} +
           chmod +x gradlew
           test -f gradle/wrapper/gradle-wrapper.jar
       - name: Unit tests
