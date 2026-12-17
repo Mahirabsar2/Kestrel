@@ -11,7 +11,8 @@ data class SavedProvider(
     val type: String,
     val baseUrl: String,
     val model: String,
-    val docsUrl: String = ""
+    val docsUrl: String = "",
+    val allowInsecureLocal: Boolean = false
 )
 
 class ProviderSettingsStore(context: Context) {
@@ -29,7 +30,8 @@ class ProviderSettingsStore(context: Context) {
                 type = item["type"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
                 baseUrl = item["baseUrl"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 model = item["model"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                docsUrl = item["docsUrl"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                docsUrl = item["docsUrl"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                allowInsecureLocal = item["allowInsecureLocal"]?.jsonPrimitive?.booleanOrNull ?: false
             )
         }.orEmpty()
     }.getOrDefault(emptyList())
@@ -41,14 +43,15 @@ class ProviderSettingsStore(context: Context) {
         baseUrl: String,
         model: String,
         docsUrl: String,
-        apiKey: String
+        apiKey: String,
+        allowInsecureLocal: Boolean = false
     ): SavedProvider {
         require(type == "openai" || type == "anthropic")
         require(name.isNotBlank()) { "Enter a provider name." }
         require(baseUrl.isNotBlank()) { "Enter a provider base URL." }
         require(model.isNotBlank()) { "Enter the exact model name." }
         val providerId = id ?: UUID.randomUUID().toString()
-        val saved = SavedProvider(providerId, name.trim(), type, baseUrl.trim(), model.trim(), docsUrl)
+        val saved = SavedProvider(providerId, name.trim(), type, baseUrl.trim(), model.trim(), docsUrl, allowInsecureLocal)
         val updated = all().filterNot { it.id == providerId } + saved
         prefs.edit().putString("providers", JsonArray(updated.map { item ->
             buildJsonObject {
@@ -58,6 +61,7 @@ class ProviderSettingsStore(context: Context) {
                 put("baseUrl", item.baseUrl)
                 put("model", item.model)
                 put("docsUrl", item.docsUrl)
+                put("allowInsecureLocal", item.allowInsecureLocal)
             }
         }).toString()).apply()
         if (apiKey.isNotBlank()) secrets.put(secretKey(providerId), apiKey)
@@ -80,7 +84,7 @@ class ProviderSettingsStore(context: Context) {
     fun provider(saved: SavedProvider, profile: CapabilityProfile = CapabilityProfile()): ModelProvider {
         val key = apiKey(saved).orEmpty()
         require(key.isNotBlank()) { "Add the API key for this provider." }
-        val config = ProviderConfig(saved.baseUrl, key, saved.model, profile = profile)
+        val config = ProviderConfig(saved.baseUrl, key, saved.model, allowInsecureLocal = saved.allowInsecureLocal, profile = profile)
         return if (saved.type == "anthropic") AnthropicCompatibleProvider(config)
         else OpenAICompatibleProvider(config)
     }
@@ -92,7 +96,7 @@ class ProviderSettingsStore(context: Context) {
         prefs.edit().putString("providers", JsonArray(remaining.map { item ->
             buildJsonObject {
                 put("id", item.id); put("name", item.name); put("type", item.type)
-                put("baseUrl", item.baseUrl); put("model", item.model); put("docsUrl", item.docsUrl)
+                put("baseUrl", item.baseUrl); put("model", item.model); put("docsUrl", item.docsUrl); put("allowInsecureLocal", item.allowInsecureLocal)
             }
         }).toString()).apply()
         if (prefs.getString("active_provider_id", null) == id) {
