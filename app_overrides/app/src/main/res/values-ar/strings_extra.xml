@@ -16,4 +16,13 @@
     <string name="onboarding_provider_hint">يمكنك إضافة أو اختبار نقطة نهاية متوافقة مع OpenAI أو Anthropic الآن أو لاحقًا من صفحة المزوّدين.</string>
     <string name="onboarding_workspace_hint">افتح مجلدًا موجودًا أو احتفظ بمساحة العمل داخل Kestrel.</string>
     <string name="onboarding_permission_hint">يمكنك تغيير ذلك لاحقًا من الإعدادات. تتطلب الإجراءات الخارجية والخطيرة موافقة دائمًا.</string>
+    <string name="drawer_subtitle">مساحة عملك للذكاء الاصطناعي</string>
+    <string name="drawer_section_workspace">مساحة العمل</string>
+    <string name="drawer_section_tools">الأدوات والميزات</string>
+    <string name="chat_subtitle">مساحة مركزة لنماذجك المخصصة</string>
+    <string name="working_label">جارٍ العمل</string>
+    <string name="chat_disclaimer">يستخدم Kestrel مزود النموذج الذي قمت بإعداده. راجع النتائج المهمة قبل اتخاذ أي إجراء.</string>
+    <string name="assistant_label">KESTREL</string>
+    <string name="tool_result_label">نتيجة الأداة</string>
+    <string name="hooks">الخطافات</string>
 </resources>
