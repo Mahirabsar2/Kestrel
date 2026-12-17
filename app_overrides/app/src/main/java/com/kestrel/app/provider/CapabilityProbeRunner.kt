@@ -35,19 +35,19 @@ class CapabilityProbeRunner(
         var profile = CapabilityProfile()
         val startTime = System.currentTimeMillis()
 
-        try {
-            withTimeout(20_000) {
-                val ping = provider.ping()
-                checks += ProbeCheck("reachability_auth", ping.ok, ping.message)
-                if (!ping.ok) {
-                    return ProbeReport(providerId, model, profile.copy(probedAt = System.currentTimeMillis()), checks,
-                        ProviderFallbackLadder.choose(profile))
-                }
-            }
+        val ping = try {
+            withTimeout(20_000) { provider.ping() }
         } catch (e: Exception) {
             checks += ProbeCheck("reachability_auth", false, friendly(e))
             return ProbeReport(providerId, model, profile.copy(probedAt = System.currentTimeMillis()), checks,
                 ProviderFallbackLadder.choose(profile))
+        }
+        checks += ProbeCheck("reachability_auth", ping.ok, ping.message)
+        if (!ping.ok) {
+            return ProbeReport(providerId, model, profile.copy(probedAt = System.currentTimeMillis()), checks,
+                ProviderFallbackLadder.choose(profile))
+        }
+        /*
         }
 
         val systemSentinel = "KESTREL_SYSTEM_PROBE_${(startTime % 100000).toString()}"
