@@ -53,9 +53,8 @@ class WorkspaceFileAccess(
     fun listDir(path: String = ""): List<WorkspaceFileEntry> {
         val safe = safeRelativePath(path, allowRoot = true)
         val directory = resolve(safe, createParents = false)
-            ?: if (safe.isBlank()) rootDocument() else null
             ?: throw IllegalArgumentException("The folder '$safe' does not exist in this workspace.")
-        if (!directory.isDirectory) throw IllegalArgumentException("'$safe' is not a folder.")
+        if (!isDirectory(directory)) throw IllegalArgumentException("'$safe' is not a folder.")
         val parent = safe
         return children(directory).mapNotNull { child ->
             val childPath = listOf(parent, child.name).filter { it.isNotBlank() }.joinToString("/")
@@ -73,8 +72,8 @@ class WorkspaceFileAccess(
     fun readFile(path: String): String {
         val safe = safeRelativePath(path)
         val file = resolve(safe) ?: throw IllegalArgumentException("The file '$safe' was not found in this workspace.")
-        if (file.isDirectory) throw IllegalArgumentException("'$safe' is a folder, not a file.")
-        if (file.length > maxFileBytes) throw IllegalArgumentException("This file is larger than the 2 MB default limit. Raise the limit in workspace settings before reading it.")
+        if (isDirectory(file)) throw IllegalArgumentException("'$safe' is a folder, not a file.")
+        if (fileSize(file) > maxFileBytes) throw IllegalArgumentException("This file is larger than the 2 MB default limit. Raise the limit in workspace settings before reading it.")
         val bytes = readBytes(safe)
         if (bytes.any { it == 0.toByte() }) throw IllegalArgumentException("This file appears to be binary, so Kestrel will not treat it as plain text.")
         return bytes.toString(Charsets.UTF_8)
@@ -127,7 +126,7 @@ class WorkspaceFileAccess(
     fun fileInfo(path: String): WorkspaceFileEntry {
         val safe = safeRelativePath(path)
         val file = resolve(safe) ?: throw IllegalArgumentException("The path '$safe' was not found.")
-        return WorkspaceFileEntry(safe, file.name, file.isDirectory, file.length, file.lastModified())
+        return WorkspaceFileEntry(safe, fileName(file), isDirectory(file), fileSize(file), fileModified(file))
     }
 
     fun sha256(path: String): String =
@@ -138,7 +137,7 @@ class WorkspaceFileAccess(
         val safeBase = safeRelativePath(basePath, allowRoot = true)
         val base = resolve(safeBase) ?: rootDocument()
             ?: throw IllegalStateException("The selected workspace folder is unavailable. Reconnect it in Workspace settings.")
-        if (!base.isDirectory) throw IllegalArgumentException("'$safeBase' is not a folder.")
+        if (!isDirectory(base)) throw IllegalArgumentException("'$safeBase' is not a folder.")
         val output = mutableListOf<WorkspaceFileEntry>()
         fun visit(dir: DocumentFile, relative: String) {
             if (output.size >= 5000) return
@@ -203,7 +202,7 @@ class WorkspaceFileAccess(
 
     private fun readBytes(path: String): ByteArray {
         val file = resolve(path) ?: throw IllegalArgumentException("The file '$path' does not exist.")
-        if (file.length > maxFileBytes) throw IllegalArgumentException("The file exceeds the configured size limit.")
+        if (fileSize(file) > maxFileBytes) throw IllegalArgumentException("The file exceeds the configured size limit.")
         return when (file) {
             is File -> file.readBytes()
             is DocumentFile -> {
@@ -270,6 +269,30 @@ class WorkspaceFileAccess(
     }
 
     private fun rootDocument(): DocumentFile? = documentRoot
+
+    private fun isDirectory(target: Any): Boolean = when (target) {
+        is File -> target.isDirectory
+        is DocumentFile -> target.isDirectory
+        else -> false
+    }
+
+    private fun fileSize(target: Any): Long = when (target) {
+        is File -> target.length()
+        is DocumentFile -> target.length()
+        else -> 0L
+    }
+
+    private fun fileName(target: Any): String = when (target) {
+        is File -> target.name
+        is DocumentFile -> target.name.orEmpty()
+        else -> ""
+    }
+
+    private fun fileModified(target: Any): Long = when (target) {
+        is File -> target.lastModified()
+        is DocumentFile -> target.lastModified()
+        else -> 0L
+    }
 
     private fun children(directory: Any): List<AnyChild> = when (directory) {
         is File -> directory.listFiles()?.map { AnyChild(it.name, it.isDirectory, it.length(), it.lastModified()) } ?: emptyList()
