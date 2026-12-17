@@ -13,7 +13,8 @@ class AgentLoop(
     private val provider: ModelProvider,
     private val registry: ToolRegistry,
     private val permission: suspend (String, RiskLevel, String) -> Boolean,
-    private val maxIterations: Int = 25
+    private val maxIterations: Int = 25,
+    private val afterTool: suspend (String, String, String) -> Unit = { _, _, _ -> }
 ) {
     fun run(
         messages: List<ChatMessage>,
@@ -76,6 +77,7 @@ class AgentLoop(
                 )
                 transcript += toolMessage
                 emit(toolMessage)
+                afterTool(call.name, call.arguments, result.content)
             }
         }
         emit(ChatMessage(MessageRole.ASSISTANT, "Stopped because the turn reached its iteration limit."))
