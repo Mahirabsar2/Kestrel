@@ -1,6 +1,8 @@
 package com.kestrel.app.workspace
 
 import android.content.Context
+import com.kestrel.app.checkpoints.CheckpointStore
+import com.kestrel.app.data.CheckpointDao
 import com.kestrel.app.model.RiskLevel
 import com.kestrel.app.model.ToolDefinition
 import com.kestrel.app.model.ToolResult
@@ -8,8 +10,13 @@ import com.kestrel.app.tools.Tool
 import com.kestrel.app.tools.ToolRegistry
 import kotlinx.serialization.json.jsonPrimitive
 
-class WorkspaceFileTools(context: Context, workspace: WorkspaceRecord) {
+class WorkspaceFileTools(
+    context: Context,
+    workspace: WorkspaceRecord,
+    checkpointDao: CheckpointDao
+) {
     private val access = WorkspaceFileAccess(context, workspace)
+    private val checkpoints = CheckpointStore(checkpointDao)
 
     fun register(registry: ToolRegistry) {
         registry.register(Tool(
@@ -50,8 +57,14 @@ class WorkspaceFileTools(context: Context, workspace: WorkspaceRecord) {
         ) { args, _ ->
             val path = args["path"]?.jsonPrimitive?.content.orEmpty()
             val body = args["content"]?.jsonPrimitive?.content.orEmpty()
+            val previous = runCatching { access.readFile(path) }.getOrNull()
+            checkpoints.save(
+                context.sessionId,
+                path,
+                previous ?: CheckpointStore.NEW_FILE_MARKER
+            )
             access.writeFile(path, body)
-            ToolResult("Wrote ${body.length} characters to $path.")
+            ToolResult("Wrote ${body.length} characters to $path. A checkpoint was saved before the change.")
         })
 
         registry.register(Tool(
@@ -65,8 +78,10 @@ class WorkspaceFileTools(context: Context, workspace: WorkspaceRecord) {
             val path = args["path"]?.jsonPrimitive?.content.orEmpty()
             val oldText = args["old_text"]?.jsonPrimitive?.content.orEmpty()
             val newText = args["new_text"]?.jsonPrimitive?.content.orEmpty()
+            val previous = access.readFile(path)
+            checkpoints.save(context.sessionId, path, previous)
             access.editFile(path, oldText, newText)
-            ToolResult("Updated the unique matching text in $path.")
+            ToolResult("Updated the unique matching text in $path. A checkpoint was saved before the change.")
         })
 
         registry.register(Tool(
@@ -107,6 +122,30 @@ class WorkspaceFileTools(context: Context, workspace: WorkspaceRecord) {
             val info = access.fileInfo(path)
             val hash = if (info.isDirectory) "directory" else access.sha256(path)
             ToolResult("Path: ${info.path}\nType: ${if (info.isDirectory) "folder" else "file"}\nSize: ${info.size} bytes\nModified: ${info.modifiedAt}\nSHA-256: $hash")
+        })
+
+        registry.register(Tool(
+            ToolDefinition(
+                "undo_checkpoint",
+                "Restore the previous contents of the latest checkpointed workspace file in this session. Requires user approval.",
+                RiskLevel.WRITE,
+                """{"type":"object","properties":{"checkpoint_id":{"type":"string","description":"Optional exact checkpoint ID. Defaults to the latest checkpoint."}}}"""
+            )
+        ) { args, context ->
+            val selectedId = args["checkpoint_id"]?.jsonPrimitive?.content
+            val checkpoint = if (selectedId.isNullOrBlank()) checkpoints.latest(context.sessionId)
+                else checkpoints.all(context.sessionId).firstOrNull { it.id == selectedId }
+            if (checkpoint == null) {
+                ToolResult("No checkpoint was found for this session.", true)
+            } else {
+                if (checkpoint.previousContent == CheckpointStore.NEW_FILE_MARKER) {
+                    access.deleteFile(checkpoint.path)
+                } else {
+                    access.writeFile(checkpoint.path, checkpoint.previousContent)
+                }
+                checkpoints.remove(checkpoint.id)
+                ToolResult("Restored ${checkpoint.path} to its previous contents.")
+            }
         })
 
         registry.register(Tool(
