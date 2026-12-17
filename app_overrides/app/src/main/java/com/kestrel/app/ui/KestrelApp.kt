@@ -1,7 +1,13 @@
 package com.kestrel.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -85,43 +91,102 @@ fun KestrelApp() {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
-                Text(
-                    stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(24.dp)
-                )
-                NavigationDrawerItem(
-                    label = { Text(stringResource(R.string.new_chat)) },
-                    selected = true,
-                    onClick = { nav.navigate("chat") { launchSingleTop = true }; drawer = false },
-                    icon = { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.new_chat)) }
-                )
-                listOf(
-                    R.string.providers to "providers",
-                    R.string.workspace_files to "files",
-                    R.string.memory to "memory",
-                    R.string.skills to "skills",
-                    R.string.commands to "commands",
-                    R.string.plugins to "plugins",
-                    R.string.mcp to "mcp",
-                    R.string.schedules to "schedules",
-                    R.string.diagnostics to "diagnostics",
-                    R.string.settings to "settings"
-                ).forEach { (label, route) ->
+            ModalDrawerSheet(
+                drawerContainerColor = Color(0xFFF5F3EE),
+                drawerContentColor = Color(0xFF292722)
+            ) {
+                Column(
+                    Modifier.fillMaxHeight().padding(horizontal = 16.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF292722),
+                            modifier = Modifier.size(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFFF6F1E8))
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Kestrel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.drawer_subtitle), style = MaterialTheme.typography.labelSmall, color = Color(0xFF77736A))
+                        }
+                    }
                     NavigationDrawerItem(
-                        label = { Text(stringResource(label)) },
-                        selected = false,
-                        onClick = { nav.navigate(route); drawer = false },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                        label = { Text(stringResource(R.string.new_chat), fontWeight = FontWeight.SemiBold) },
+                        selected = true,
+                        onClick = { nav.navigate("chat") { launchSingleTop = true }; drawer = false },
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = NavigationDrawerItemDefaults.colors(
+                            selectedContainerColor = Color(0xFFE7E2D8),
+                            selectedTextColor = Color(0xFF292722),
+                            selectedIconColor = Color(0xFF292722)
+                        )
+                    )
+                    Text(
+                        stringResource(R.string.drawer_section_workspace),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF8B867C),
+                        modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 2.dp)
+                    )
+                    listOf(
+                        R.string.workspace_files to "files",
+                        R.string.memory to "memory"
+                    ).forEach { (label, route) ->
+                        NavigationDrawerItem(
+                            label = { Text(stringResource(label)) },
+                            selected = false,
+                            onClick = { nav.navigate(route); drawer = false },
+                            icon = {
+                                Icon(
+                                    if (route == "files") Icons.Default.FolderOpen else Icons.Default.BookmarkBorder,
+                                    contentDescription = null
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.drawer_section_tools),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF8B867C),
+                        modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 2.dp)
+                    )
+                    listOf(
+                        R.string.skills to "skills",
+                        R.string.commands to "commands",
+                        R.string.plugins to "plugins",
+                        R.string.mcp to "mcp",
+                        R.string.schedules to "schedules",
+                        R.string.diagnostics to "diagnostics",
+                        R.string.providers to "providers",
+                        R.string.settings to "settings",
+                        R.string.hooks to "hooks"
+                    ).forEach { (label, route) ->
+                        NavigationDrawerItem(
+                            label = { Text(stringResource(label)) },
+                            selected = false,
+                            onClick = { nav.navigate(route); drawer = false },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "Custom models · Local workspace",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF8B867C),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
-                NavigationDrawerItem(
-                    label = { Text("Hooks") },
-                    selected = false,
-                    onClick = { nav.navigate("hooks"); drawer = false },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                )
             }
         },
         gesturesEnabled = drawer
@@ -364,120 +429,150 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = Color(0xFFFAF9F6),
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.app_name))
-                        Text(workspace, style = MaterialTheme.typography.labelSmall)
+            Surface(color = Color(0xFFFAF9F6)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onMenu, modifier = Modifier.size(42.dp)) {
+                            Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.settings), tint = Color(0xFF403D37))
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Kestrel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFF292722))
+                            Text(stringResource(R.string.chat_subtitle), style = MaterialTheme.typography.labelSmall, color = Color(0xFF878278))
+                        }
+                        IconButton(onClick = onSettings, modifier = Modifier.size(42.dp)) {
+                            Icon(Icons.Default.Tune, contentDescription = stringResource(R.string.providers), tint = Color(0xFF625E55))
+                        }
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onMenu) {
-                        Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.settings))
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AssistChip(
+                            onClick = { showWorkspacePicker = true },
+                            label = { Text(workspace, maxLines = 1) },
+                            leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = Color(0xFFF0EEE8),
+                                labelColor = Color(0xFF58544C),
+                                leadingIconContentColor = Color(0xFF777168)
+                            )
+                        )
+                        AssistChip(
+                            onClick = onSettings,
+                            label = { Text(model, maxLines = 1) },
+                            leadingIcon = { Icon(Icons.Default.Memory, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = Color(0xFFF0EEE8),
+                                labelColor = Color(0xFF58544C),
+                                leadingIconContentColor = Color(0xFF777168)
+                            )
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (sending) {
+                            Text(stringResource(R.string.working_label), style = MaterialTheme.typography.labelSmall, color = Color(0xFF8A6C45))
+                        }
                     }
-                },
-                actions = { TextButton(onClick = onSettings) { Text(model) } }
-            )
+                }
+            }
         },
         bottomBar = {
-            Surface(shadowElevation = 4.dp, tonalElevation = 3.dp) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    attachmentName?.let {
-                        Text("Attached: $it", style = MaterialTheme.typography.labelSmall)
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                        IconButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) {
-                            Icon(Icons.Default.AttachFile, contentDescription = stringResource(R.string.attach))
-                        }
-                        OutlinedTextField(
-                            value = message,
-                            onValueChange = { message = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(stringResource(R.string.message_hint)) },
-                            maxLines = 5,
-                            shape = RoundedCornerShape(24.dp)
-                        )
-                        IconButton(
-                            onClick = {
-                                if (sending) currentJob?.cancel()
-                                else submit(message)
+            Surface(color = Color(0xFFFAF9F6)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFFE7E3DC), RoundedCornerShape(26.dp)),
+                        shape = RoundedCornerShape(26.dp),
+                        color = Color.White,
+                        shadowElevation = 2.dp
+                    ) {
+                        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                            attachmentName?.let {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF817B70))
+                                    Text(it, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = Color(0xFF625E55), maxLines = 1)
+                                    IconButton(onClick = { attachmentName = null; attachmentUri = null }, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cancel), modifier = Modifier.size(16.dp))
+                                    }
+                                }
                             }
-                        ) {
-                            Icon(
-                                if (sending) Icons.Default.Stop else Icons.Default.Send,
-                                contentDescription = stringResource(if (sending) R.string.stop else R.string.send),
-                                tint = MaterialTheme.colorScheme.primary
+                            TextField(
+                                value = message,
+                                onValueChange = { message = it },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                                placeholder = { Text(stringResource(R.string.message_hint), color = Color(0xFF99948A)) },
+                                maxLines = 5,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    errorContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    disabledIndicatorColor = Color.Transparent
+                                )
                             )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) {
+                                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.attach), tint = Color(0xFF716C62))
+                                }
+                                Spacer(Modifier.weight(1f))
+                                IconButton(
+                                    onClick = {
+                                        if (sending) currentJob?.cancel() else submit(message)
+                                    },
+                                    enabled = sending || message.isNotBlank(),
+                                    modifier = Modifier.size(42.dp).clip(CircleShape).background(
+                                        if (sending || message.isNotBlank()) Color(0xFF292722) else Color(0xFFE7E4DE)
+                                    )
+                                ) {
+                                    Icon(
+                                        if (sending) Icons.Default.Stop else Icons.Default.ArrowUpward,
+                                        contentDescription = stringResource(if (sending) R.string.stop else R.string.send),
+                                        tint = if (sending || message.isNotBlank()) Color.White else Color(0xFF9B978E)
+                                    )
+                                }
+                            }
                         }
                     }
+                    Text(
+                        stringResource(R.string.chat_disclaimer),
+                        modifier = Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF9A958B)
+                    )
                 }
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AssistChip(
-                    onClick = { showWorkspacePicker = true },
-                    label = { Text(workspace) },
-                    leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) }
-                )
-                AssistChip(
-                    onClick = onSettings,
-                    label = { Text(model) },
-                    leadingIcon = { Icon(Icons.Default.Memory, contentDescription = null) }
-                )
-                Spacer(Modifier.weight(1f))
-                Text("0%", style = MaterialTheme.typography.labelSmall)
-            }
+        Column(
+            Modifier.fillMaxSize().background(Color(0xFFFAF9F6)).padding(padding)
+        ) {
             if (sent.isEmpty()) {
-                Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.no_messages), style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(16.dp))
-                listOf(
-                    R.string.suggestion_1,
-                    R.string.suggestion_2,
-                    R.string.suggestion_3,
-                    R.string.suggestion_4
-                ).forEach { id ->
-                    SuggestionChip(
-                        onClick = { submit(context.getString(id)) },
-                        label = { Text(stringResource(id)) },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                    )
-                }
-                Spacer(Modifier.weight(2f))
+                KestrelWelcome { id -> submit(context.getString(id)) }
             } else {
                 LazyColumn(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(vertical = 12.dp)
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp)
                 ) {
-                    items(sent) { item ->
-                        when (item.role) {
-                            MessageRole.USER -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(20.dp)
-                                ) { Text(item.content, Modifier.padding(14.dp)) }
-                            }
-                            MessageRole.ASSISTANT -> Text(item.content, Modifier.fillMaxWidth())
-                            MessageRole.TOOL -> Card(Modifier.fillMaxWidth()) {
-                                Text(item.content, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
-                            }
-                            MessageRole.SYSTEM -> Text(item.content, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall)
-                        }
+                    items(sent) { item -> KestrelMessageRow(item) }
+                    if (sending && streamingText.isNotBlank()) {
+                        item { KestrelMessageRow(ChatMessage(MessageRole.ASSISTANT, streamingText + " ▍")) }
                     }
-                }
-                if (sending && streamingText.isNotBlank()) {
-                    Text(
-                        streamingText + " ▍",
-                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
                 }
             }
         }
@@ -570,6 +665,119 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun KestrelWelcome(onSuggestion: (Int) -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.weight(1.05f))
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFFECE8DF),
+            modifier = Modifier.size(58.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF705B42), modifier = Modifier.size(28.dp))
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            stringResource(R.string.no_messages),
+            style = MaterialTheme.typography.headlineMedium,
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.Medium,
+            color = Color(0xFF302D27)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.chat_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = Color(0xFF8A857B)
+        )
+        Spacer(Modifier.height(30.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            KestrelSuggestion(R.string.suggestion_1, Icons.Default.FolderOpen, Modifier.weight(1f)) { onSuggestion(R.string.suggestion_1) }
+            KestrelSuggestion(R.string.suggestion_2, Icons.Default.EditNote, Modifier.weight(1f)) { onSuggestion(R.string.suggestion_2) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            KestrelSuggestion(R.string.suggestion_3, Icons.Default.Description, Modifier.weight(1f)) { onSuggestion(R.string.suggestion_3) }
+            KestrelSuggestion(R.string.suggestion_4, Icons.Default.HealthAndSafety, Modifier.weight(1f)) { onSuggestion(R.string.suggestion_4) }
+        }
+        Spacer(Modifier.weight(1.35f))
+    }
+}
+
+@Composable
+private fun KestrelSuggestion(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.padding(vertical = 5.dp).heightIn(min = 76.dp).border(1.dp, Color(0xFFE9E5DE), RoundedCornerShape(17.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(17.dp),
+        color = Color(0xFFFFFEFC)
+    ) {
+        Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Icon(icon, contentDescription = null, tint = Color(0xFF88745B), modifier = Modifier.size(18.dp))
+            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = Color(0xFF4D4941))
+        }
+    }
+}
+
+@Composable
+private fun KestrelMessageRow(item: ChatMessage) {
+    when (item.role) {
+        MessageRole.USER -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.88f),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp),
+                color = Color(0xFFEDEAE3)
+            ) {
+                Text(item.content, Modifier.padding(horizontal = 17.dp, vertical = 13.dp), color = Color(0xFF302D27), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        MessageRole.ASSISTANT -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.Top) {
+            Surface(shape = CircleShape, color = Color(0xFFECE8DF), modifier = Modifier.size(30.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF806B4F), modifier = Modifier.size(17.dp))
+                }
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.assistant_label), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF8A857B))
+                Spacer(Modifier.height(5.dp))
+                Text(item.content, color = Color(0xFF302D27), style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+            }
+        }
+        MessageRole.TOOL -> {
+            var expanded by remember(item.toolCallId, item.content) { mutableStateOf(false) }
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFF0EEE9)
+            ) {
+                Column(Modifier.padding(13.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Terminal, contentDescription = null, tint = Color(0xFF827A6E), modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.tool_result_label), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF777168))
+                        Spacer(Modifier.weight(1f))
+                        Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = Color(0xFF777168))
+                    }
+                    if (expanded) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(item.content, style = MaterialTheme.typography.bodySmall, color = Color(0xFF555149))
+                    }
+                }
+            }
+        }
+        MessageRole.SYSTEM -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF978B78), modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(9.dp))
+            Text(item.content, style = MaterialTheme.typography.bodySmall, color = Color(0xFF827C71), lineHeight = 19.sp)
+        }
     }
 }
 
