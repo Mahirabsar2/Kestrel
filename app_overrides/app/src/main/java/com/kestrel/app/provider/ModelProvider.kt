@@ -115,19 +115,30 @@ private suspend fun <T> retryProviderRequest(block: suspend () -> T): T {
 }
 
 
-private fun toolProtocolInstructions(tools: List<ToolDefinition>): String {
+private fun toolProtocolInstructions(tools: List<ToolDefinition>, enabled: Boolean): String {
     if (tools.isEmpty()) return ""
     val definitions = tools.joinToString("\n") { tool ->
         "- ${tool.name} [${tool.risk}]: ${tool.description}\n  JSON schema: ${tool.parametersJson}"
     }
-    return """
+    return if (enabled) {
+        """
 TEXT TOOL PROTOCOL
-Native tool calling is unavailable for this model. To call a tool, return one block per call exactly as:
+Native tool calling is unavailable for this model, but the text tool protocol passed its capability probe.
+To call a tool, return one block per call exactly as:
 <kestrel_tool name="TOOL_NAME">{"arg":"value"}</kestrel_tool>
 Use valid JSON with double quotes. Put nothing else inside the block. You may write normal text before or after blocks. After the blocks, stop and wait for results.
 Available tools:
 $definitions
-    """.trimIndent()
+        """.trimIndent()
+    } else {
+        """
+CHAT ONLY WITH THIS MODEL
+Native tool calling is unavailable and the text tool protocol has not passed its capability probe.
+Do not emit tool-call syntax or claim to have used tools. Answer questions and explain what the user can do manually.
+The following tools exist in Kestrel, but are unavailable with this model:
+$definitions
+        """.trimIndent()
+    }
 }
 
 private fun decodeTextProtocol(message: ChatMessage): ChatMessage {
@@ -162,7 +173,7 @@ class OpenAICompatibleProvider(private val config: ProviderConfig) : ModelProvid
         val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: throw ProviderError.EmptyResponse()
         val message = choice["message"] as? JsonObject ?: throw ProviderError.InvalidResponse()
         val nativeMessage = ProviderCompatibility.parseAssistantMessage(message)
-        val parsed = if (config.profile.nativeTools) nativeMessage else decodeTextProtocol(nativeMessage)
+        val parsed = if (config.profile.nativeTools || !config.profile.textProtocolWorks) nativeMessage else decodeTextProtocol(nativeMessage)
         val usage = root["usage"] as? JsonObject
         return ChatResponse(
             parsed,
@@ -260,7 +271,7 @@ class OpenAICompatibleProvider(private val config: ProviderConfig) : ModelProvid
 
     private fun requestBody(req: ChatRequest, streaming: Boolean): String {
         val originalSystem = req.messages.filter { it.role == MessageRole.SYSTEM }.joinToString("\n") { it.content }
-        val protocol = if (!config.profile.nativeTools) toolProtocolInstructions(req.tools) else ""
+        val protocol = if (!config.profile.nativeTools) toolProtocolInstructions(req.tools, config.profile.textProtocolWorks) else ""
         val system = listOf(originalSystem, protocol).filter { it.isNotBlank() }.joinToString("\n\n")
         val outgoing = req.messages.filter { it.role != MessageRole.SYSTEM }.toMutableList()
         if (system.isNotBlank()) {
@@ -394,7 +405,7 @@ class AnthropicCompatibleProvider(private val config: ProviderConfig) : ModelPro
         }
         if (textParts.isEmpty() && calls.isEmpty()) throw ProviderError.EmptyResponse()
         val combined = ChatMessage(MessageRole.ASSISTANT, textParts.joinToString("\n"), calls)
-        val parsedMessage = if (config.profile.nativeTools) combined else decodeTextProtocol(combined)
+        val parsedMessage = if (config.profile.nativeTools || !config.profile.textProtocolWorks) combined else decodeTextProtocol(combined)
         val usage = obj["usage"] as? JsonObject
         return ChatResponse(
             parsedMessage,
