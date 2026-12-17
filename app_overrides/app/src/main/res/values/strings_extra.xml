@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english">English</string>
+    <string name="language_bangla">Bangla</string>
+    <string name="language_arabic">Arabic</string>
+    <string name="language_hindi">Hindi</string>
+    <string name="language_updated">Language updated.</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_finish">Get started</string>
+    <string name="onboarding_language_title">Choose your language</string>
+    <string name="onboarding_provider_title">Connect a custom provider</string>
+    <string name="onboarding_workspace_title">Choose a workspace</string>
+    <string name="onboarding_permission_title">Choose a permission mode</string>
+    <string name="onboarding_provider_hint">You can add or test a custom OpenAI-compatible or Anthropic-compatible endpoint now or later in Providers.</string>
+    <string name="onboarding_workspace_hint">Open an existing folder or keep your workspace inside Kestrel.</string>
+    <string name="onboarding_permission_hint">You can change this later in Settings. External and dangerous actions always ask.</string>
+</resources>
