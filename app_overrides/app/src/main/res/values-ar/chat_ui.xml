@@ -11,4 +11,5 @@
     <string name="working_label">جارٍ العمل…</string>
     <string name="workspace_chip">مساحة العمل</string>
     <string name="model_chip">النموذج</string>
+    <string name="hooks">الخطافات</string>
 </resources>
