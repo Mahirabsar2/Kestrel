@@ -6,5 +6,4 @@
     <string name="automation_open_settings">Android Accessibility সেটিংস খুলুন</string>
     <string name="automation_status_enabled">Kestrel অটোমেশন চালু। Android Accessibility সেটিংসেও Kestrel চালু করুন।</string>
     <string name="automation_status_disabled">Kestrel অটোমেশন বন্ধ।</string>
-    <string name="accessibility_service_description">Kestrel-কে দৃশ্যমান স্ক্রিন পড়তে এবং অনুমোদিত Accessibility কাজ করতে দেয়।</string>
 </resources>
