@@ -53,6 +53,38 @@ jobs:
           gzip -t "$RUNNER_TEMP/KestrelProject.tar.gz"
           tar -tzf "$RUNNER_TEMP/KestrelProject.tar.gz" >/dev/null
           tar -xzf "$RUNNER_TEMP/KestrelProject.tar.gz" -C "$GITHUB_WORKSPACE"
+          # Patch two Kotlin compile issues in the packed source snapshot.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/kestrel/app/provider/ModelProvider.kt")
+          s = p.read_text()
+          old = '''        val turns = req.messages.filter { it.role != MessageRole.SYSTEM }.map { m -> mapOf("role" to if (m.role == MessageRole.ASSISTANT) "assistant" else "user", "content" to m.content) }
+        val payload = Json.encodeToString(JsonObject.serializer(), buildJsonObject { put("model", req.model); put("max_tokens", req.maxOutputTokens); put("system", system); put("messages", Json.parseToJsonElement(Json.encodeToString(turns))) })'''
+          new = '''        val turnsJson = buildJsonArray {
+            req.messages.filter { it.role != MessageRole.SYSTEM }.forEach { m ->
+                add(buildJsonObject {
+                    put("role", if (m.role == MessageRole.ASSISTANT) "assistant" else "user")
+                    put("content", m.content)
+                })
+            }
+        }
+        val payload = buildJsonObject {
+            put("model", req.model)
+            put("max_tokens", req.maxOutputTokens)
+            put("system", system)
+            put("messages", turnsJson)
+        }.toString()'''
+          if old in s:
+              s = s.replace(old, new)
+          elif "val turnsJson = buildJsonArray" not in s:
+              raise SystemExit("Anthropic JSON payload patch did not match expected source")
+          p.write_text(s)
+          p = Path("app/src/main/java/com/kestrel/app/ui/KestrelApp.kt")
+          s = p.read_text()
+          if "import androidx.compose.foundation.isSystemInDarkTheme" not in s:
+              s = s.replace("package com.kestrel.app.ui\\n", "package com.kestrel.app.ui\\n\\nimport androidx.compose.foundation.isSystemInDarkTheme\\n", 1)
+          p.write_text(s)
+          PY
           # Keep SDK 34 compatibility for the requested Android target baseline.
           sed -i 's/work = "2.10.0"/work = "2.9.1"/' gradle/libs.versions.toml
           # Android resource names cannot be Java reserved words.
