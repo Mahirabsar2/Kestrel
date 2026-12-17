@@ -17,12 +17,16 @@ import androidx.compose.ui.unit.dp
 import com.kestrel.app.R
 import com.kestrel.app.model.PermissionMode
 import com.kestrel.app.settings.AppSettingsStore
+import com.kestrel.app.settings.LocaleSettingsStore
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { AppSettingsStore(context) }
+    val localeStore = remember { LocaleSettingsStore(context) }
+    var language by remember { mutableStateOf(localeStore.language()) }
+    var languageExpanded by remember { mutableStateOf(false) }
     var permissionMode by remember { mutableStateOf(store.permissionMode()) }
     var allowedTools by remember { mutableStateOf(store.alwaysAllowedTools().toList().sorted()) }
     var appearance by remember { mutableStateOf(store.appearance()) }
@@ -45,6 +49,41 @@ fun SettingsScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text(stringResource(R.string.language), style = MaterialTheme.typography.titleLarge)
+            Box {
+                OutlinedButton(onClick = { languageExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        when (language) {
+                            "en" -> stringResource(R.string.language_english)
+                            "bn" -> stringResource(R.string.language_bangla)
+                            "ar" -> stringResource(R.string.language_arabic)
+                            "hi" -> stringResource(R.string.language_hindi)
+                            else -> stringResource(R.string.language_system)
+                        }
+                    )
+                }
+                DropdownMenu(expanded = languageExpanded, onDismissRequest = { languageExpanded = false }) {
+                    listOf(
+                        "system" to R.string.language_system,
+                        "en" to R.string.language_english,
+                        "bn" to R.string.language_bangla,
+                        "ar" to R.string.language_arabic,
+                        "hi" to R.string.language_hindi
+                    ).forEach { (code, label) ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = {
+                                language = code
+                                localeStore.setLanguage(code)
+                                languageExpanded = false
+                                status = context.getString(R.string.language_updated)
+                            }
+                        )
+                    }
+                }
+            }
+
+            Divider()
             Text("Permissions and tools", style = MaterialTheme.typography.titleLarge)
             Text("Choose which risk levels can run without asking. External and dangerous tools always ask for each action.")
             PermissionMode.values().forEach { mode ->
