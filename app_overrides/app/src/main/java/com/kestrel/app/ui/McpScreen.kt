@@ -16,6 +16,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.kestrel.app.R
 import com.kestrel.app.mcp.McpServerRegistry
+import com.kestrel.app.workspace.WorkspaceStore
+import com.kestrel.app.workspace.WorkspaceFileAccess
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,6 +108,35 @@ fun McpScreen(onBack: () -> Unit) {
                     Text(it, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }
+
+            OutlinedButton(
+                onClick = {
+                    try {
+                        val workspace = WorkspaceStore(context).initialize()
+                        val access = WorkspaceFileAccess(context, workspace)
+                        val paths = listOf(".kestrel/mcp.json", ".mcp.json")
+                        val imported = mutableListOf<String>()
+                        val errors = mutableListOf<String>()
+                        paths.forEach { path ->
+                            runCatching { access.readFile(path) }
+                                .onSuccess { source ->
+                                    runCatching { store.importConfigJson(source) }
+                                        .onSuccess { imported += it }
+                                        .onFailure { errors += "$path: ${it.message}" }
+                                }
+                        }
+                        servers = store.all()
+                        status = when {
+                            imported.isNotEmpty() -> "Imported: ${imported.joinToString()}. Any auth values were intentionally not imported; enter them encrypted here."
+                            errors.isNotEmpty() -> errors.joinToString("\n")
+                            else -> "No supported .kestrel/mcp.json or .mcp.json server definitions were found."
+                        }
+                    } catch (error: Exception) {
+                        status = error.message ?: "Workspace MCP config could not be imported."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Import from workspace") }
 
             Divider()
             Text("Configured servers", style = MaterialTheme.typography.titleLarge)
