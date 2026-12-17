@@ -16,13 +16,4 @@
     <string name="onboarding_provider_hint">You can add or test a custom OpenAI-compatible or Anthropic-compatible endpoint now or later in Providers.</string>
     <string name="onboarding_workspace_hint">Open an existing folder or keep your workspace inside Kestrel.</string>
     <string name="onboarding_permission_hint">You can change this later in Settings. External and dangerous actions always ask.</string>
-    <string name="drawer_subtitle">Your AI workspace</string>
-    <string name="drawer_section_workspace">Workspace</string>
-    <string name="drawer_section_tools">Tools &amp; features</string>
-    <string name="chat_subtitle">A focused space for your custom AI models</string>
-    <string name="working_label">Working</string>
-    <string name="chat_disclaimer">Kestrel uses your configured model provider. Review important output before acting.</string>
-    <string name="assistant_label">KESTREL</string>
-    <string name="tool_result_label">Tool result</string>
-    <string name="hooks">Hooks</string>
 </resources>
