@@ -16,4 +16,13 @@
     <string name="onboarding_provider_hint">Providers থেকে পরে কাস্টম OpenAI-compatible বা Anthropic-compatible endpoint যোগ ও পরীক্ষা করতে পারবেন।</string>
     <string name="onboarding_workspace_hint">একটি ফোল্ডার খুলুন অথবা Kestrel-এর ভেতরে ওয়ার্কস্পেস রাখুন।</string>
     <string name="onboarding_permission_hint">পরে Settings থেকে এটি বদলাতে পারবেন। External ও dangerous কাজ সবসময় অনুমতি চাইবে।</string>
+    <string name="drawer_subtitle">আপনার AI কর্মক্ষেত্র</string>
+    <string name="drawer_section_workspace">কর্মক্ষেত্র</string>
+    <string name="drawer_section_tools">টুল ও ফিচার</string>
+    <string name="chat_subtitle">আপনার কাস্টম AI মডেলের জন্য একটি সহজ কর্মক্ষেত্র</string>
+    <string name="working_label">কাজ করছে</string>
+    <string name="chat_disclaimer">Kestrel আপনার কনফিগার করা মডেল প্রদানকারী ব্যবহার করে। গুরুত্বপূর্ণ ফলাফল ব্যবহারের আগে যাচাই করুন।</string>
+    <string name="assistant_label">KESTREL</string>
+    <string name="tool_result_label">টুলের ফলাফল</string>
+    <string name="hooks">হুক</string>
 </resources>
