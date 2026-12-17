@@ -94,6 +94,10 @@ jobs:
           nl -ba app/src/main/java/com/kestrel/app/provider/ModelProvider.kt | sed -n '98,108p'
           echo "=== Compose theme imports ==="
           nl -ba app/src/main/java/com/kestrel/app/ui/KestrelApp.kt | sed -n '1,48p'
+          echo "=== Core unit tests ==="
+          nl -ba app/src/test/java/com/kestrel/app/CoreTests.kt | sed -n '1,100p'
+          echo "=== Permission policy sources ==="
+          find app/src/main/java/com/kestrel/app -type f -name '*.kt' -print0 | xargs -0 grep -nE 'PermissionPlan|permissionPlan|PlanMode|READ_ONLY|READ_WRITE|AutoApprove|ApprovalMode' || true
           chmod +x gradlew
           test -f gradle/wrapper/gradle-wrapper.jar
       - name: Unit tests
