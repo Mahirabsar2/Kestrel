@@ -500,7 +500,7 @@ class AnthropicCompatibleProvider(private val config: ProviderConfig) : ModelPro
 
     private fun requestBody(req: ChatRequest, streaming: Boolean): String {
         val originalSystem = req.messages.filter { it.role == MessageRole.SYSTEM }.joinToString("\n") { it.content }
-        val protocol = if (!config.profile.nativeTools) toolProtocolInstructions(req.tools) else ""
+        val protocol = if (!config.profile.nativeTools) toolProtocolInstructions(req.tools, config.profile.textProtocolWorks) else ""
         val systemText = listOf(originalSystem, protocol).filter { it.isNotBlank() }.joinToString("\n\n")
         val toolIds = req.messages.filter { it.role == MessageRole.ASSISTANT }.flatMap { it.toolCalls }.map { it.id }.toSet()
         val messages = mutableListOf<Pair<String, JsonElement>>()
