@@ -96,6 +96,7 @@ fun KestrelApp() {
                     R.string.plugins to "plugins",
                     R.string.mcp to "mcp",
                     R.string.schedules to "schedules",
+                    "Hooks" to "hooks",
                     R.string.diagnostics to "diagnostics",
                     R.string.settings to "settings"
                 ).forEach { (label, route) ->
@@ -132,9 +133,8 @@ fun KestrelApp() {
                 SimpleScreen(stringResource(R.string.plugins), onBack = { nav.popBackStack() })
             }
             composable("mcp") { McpScreen(onBack = { nav.popBackStack() }) }
-            composable("schedules") {
-                SimpleScreen(stringResource(R.string.schedules), onBack = { nav.popBackStack() })
-            }
+            composable("schedules") { SchedulesScreen(onBack = { nav.popBackStack() }) }
+            composable("hooks") { HooksScreen(onBack = { nav.popBackStack() }) }
             composable("diagnostics") {
                 SimpleScreen(
                     stringResource(R.string.diagnostics),
