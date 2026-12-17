@@ -16,7 +16,8 @@ data class SavedMcpServer(
     val name: String,
     val url: String,
     val authHeaderName: String = "Authorization",
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val allowInsecureLocal: Boolean = false
 )
 
 data class McpLoadIssue(val serverName: String, val message: String)
@@ -36,7 +37,8 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
                 name = item["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
                 url = item["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
                 authHeaderName = item["authHeaderName"]?.jsonPrimitive?.contentOrNull ?: "Authorization",
-                enabled = item["enabled"]?.jsonPrimitive?.booleanOrNull ?: true
+                enabled = item["enabled"]?.jsonPrimitive?.booleanOrNull ?: true,
+                allowInsecureLocal = item["allowInsecureLocal"]?.jsonPrimitive?.booleanOrNull ?: false
             )
         }
     }.getOrDefault(emptyList())
@@ -47,13 +49,16 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
         url: String,
         authHeaderName: String = "Authorization",
         authHeaderValue: String = "",
-        enabled: Boolean = true
+        enabled: Boolean = true,
+        allowInsecureLocal: Boolean = false
     ): SavedMcpServer {
         require(name.isNotBlank()) { "Enter a name for this MCP server." }
-        require(isAllowedUrl(url)) { "Use HTTPS for MCP servers. HTTP is allowed only for localhost or a trusted private network." }
+        require(isAllowedUrl(url, allowInsecureLocal)) {
+            "Use HTTPS for MCP servers. To use HTTP on localhost or a private network, enable the explicit local HTTP option."
+        }
         require(authHeaderName.isNotBlank()) { "Enter an authentication header name." }
         val serverId = id ?: UUID.randomUUID().toString()
-        val saved = SavedMcpServer(serverId, name.trim(), url.trim(), authHeaderName.trim(), enabled)
+        val saved = SavedMcpServer(serverId, name.trim(), url.trim(), authHeaderName.trim(), enabled, allowInsecureLocal)
         val updated = all().filterNot { it.id == serverId } + saved
         prefs.edit().putString("servers", JsonArray(updated.map { item ->
             buildJsonObject {
@@ -62,6 +67,7 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
                 put("url", item.url)
                 put("authHeaderName", item.authHeaderName)
                 put("enabled", item.enabled)
+                put("allowInsecureLocal", item.allowInsecureLocal)
             }
         }).toString()).apply()
         if (authHeaderValue.isNotBlank()) secrets.put(secretKey(serverId), authHeaderValue)
@@ -76,6 +82,7 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
             buildJsonObject {
                 put("id", row.id); put("name", row.name); put("url", row.url)
                 put("authHeaderName", row.authHeaderName); put("enabled", row.enabled)
+                put("allowInsecureLocal", row.allowInsecureLocal)
             }
         }).toString()).apply()
     }
@@ -96,7 +103,8 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
         url = server.url,
         authHeader = secrets.get(secretKey(server.id)),
         authHeaderName = server.authHeaderName,
-        enabled = server.enabled
+        enabled = server.enabled,
+        allowInsecureLocal = server.allowInsecureLocal
     )
 
     suspend fun test(server: SavedMcpServer): JsonObject = client.initialize(config(server))
@@ -151,10 +159,10 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
 
     private fun secretKey(id: String) = "mcp_auth_header_$id"
 
-    private fun isAllowedUrl(value: String): Boolean {
+    private fun isAllowedUrl(value: String, allowInsecureLocal: Boolean): Boolean {
         val url = value.trim().lowercase()
         if (url.startsWith("https://")) return true
-        if (!url.startsWith("http://")) return false
+        if (!allowInsecureLocal || !url.startsWith("http://")) return false
         return url.startsWith("http://localhost") ||
             url.startsWith("http://127.0.0.1") ||
             url.startsWith("http://10.") ||
