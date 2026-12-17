@@ -23,21 +23,8 @@ class WorkspaceFileAccess(
     private val documentRoot: DocumentFile? = if (workspace.isSandbox) null else
         workspace.treeUri?.let { DocumentFile.fromTreeUri(context, android.net.Uri.parse(it)) }
 
-    fun safeRelativePath(path: String, allowRoot: Boolean = false): String {
-        val normalized = path.replace('\\', '/').trim()
-        if (normalized.isBlank()) {
-            if (allowRoot) return ""
-            throw IllegalArgumentException("Enter a workspace-relative file path.")
-        }
-        if (normalized.startsWith('/') || Regex("^[A-Za-z]:").containsMatchIn(normalized)) {
-            throw IllegalArgumentException("Absolute paths are not allowed. Use a path relative to the workspace root.")
-        }
-        val parts = normalized.split('/')
-        if (parts.any { it.isBlank() || it == "." || it == ".." }) {
-            throw IllegalArgumentException("This path is not safe. Remove empty, '.' or '..' path segments.")
-        }
-        return parts.joinToString("/")
-    }
+    fun safeRelativePath(path: String, allowRoot: Boolean = false): String =
+        WorkspacePathPolicy.relative(path, allowRoot)
 
     fun isIgnored(path: String, size: Long = 0L): Boolean {
         val normalized = path.replace('\\', '/')
@@ -279,7 +266,7 @@ class WorkspaceFileAccess(
 
     private fun insideSandbox(candidate: File): Boolean {
         val root = sandboxRoot ?: return false
-        return candidate.canonicalFile.toPath().startsWith(root.canonicalFile.toPath())
+        return WorkspacePathPolicy.isInside(root, candidate)
     }
 
     private fun rootDocument(): DocumentFile? = documentRoot
