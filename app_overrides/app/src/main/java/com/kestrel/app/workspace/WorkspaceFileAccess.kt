@@ -64,7 +64,7 @@ class WorkspaceFileAccess(
                 name = child.name,
                 isDirectory = child.isDirectory,
                 size = child.length,
-                modifiedAt = child.lastModified()
+                modifiedAt = child.lastModified
             )
         }.sortedWith(compareByDescending<WorkspaceFileEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
     }
@@ -144,9 +144,10 @@ class WorkspaceFileAccess(
             children(dir).forEach { child ->
                 val childPath = listOf(relative, child.name).filter { it.isNotBlank() }.joinToString("/")
                 if (isIgnored(childPath, child.length)) return@forEach
-                val entry = WorkspaceFileEntry(childPath, child.name, child.isDirectory, child.length, child.lastModified())
+                val entry = WorkspaceFileEntry(childPath, child.name, child.isDirectory, child.length, child.lastModified)
                 output += entry
-                if (child.isDirectory && output.size < 5000) visit(child, childPath)
+                val childDocument = child.reference as? DocumentFile
+                if (child.isDirectory && childDocument != null && output.size < 5000) visit(childDocument, childPath)
             }
         }
         if (base is DocumentFile) visit(base, safeBase)
@@ -295,10 +296,10 @@ class WorkspaceFileAccess(
     }
 
     private fun children(directory: Any): List<AnyChild> = when (directory) {
-        is File -> directory.listFiles()?.map { AnyChild(it.name, it.isDirectory, it.length(), it.lastModified()) } ?: emptyList()
+        is File -> directory.listFiles()?.map { AnyChild(it.name, it.isDirectory, it.length(), it.lastModified(), it) } ?: emptyList()
         is DocumentFile -> directory.listFiles().mapNotNull { child ->
             val name = child.name ?: return@mapNotNull null
-            AnyChild(name, child.isDirectory, child.length(), child.lastModified())
+            AnyChild(name, child.isDirectory, child.length(), child.lastModified(), child)
         }
         else -> emptyList()
     }
@@ -307,6 +308,7 @@ class WorkspaceFileAccess(
         val name: String,
         val isDirectory: Boolean,
         val length: Long,
-        val lastModified: Long
+        val lastModified: Long,
+        val reference: Any
     )
 }
