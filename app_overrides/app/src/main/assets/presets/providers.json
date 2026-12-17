@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "presets": [
+    {"id":"openai","displayName":"OpenAI","type":"openai","defaultBaseUrl":"https://api.openai.com/v1","docsUrl":"https://platform.openai.com/docs","knownModels":["gpt-4.1","gpt-4.1-mini","gpt-4.1-nano"],"modelListEndpointUsuallyAvailable":true},
+    {"id":"anthropic","displayName":"Anthropic","type":"anthropic","defaultBaseUrl":"https://api.anthropic.com/v1","docsUrl":"https://docs.anthropic.com/","knownModels":["claude-sonnet-4-5","claude-opus-4-5","claude-haiku-4-5"],"modelListEndpointUsuallyAvailable":true},
+    {"id":"openrouter","displayName":"OpenRouter","type":"openai","defaultBaseUrl":"https://openrouter.ai/api/v1","docsUrl":"https://openrouter.ai/docs","knownModels":[],"modelListEndpointUsuallyAvailable":true},
+    {"id":"deepseek","displayName":"DeepSeek","type":"openai","defaultBaseUrl":"https://api.deepseek.com","docsUrl":"https://api-docs.deepseek.com/","knownModels":["deepseek-chat","deepseek-reasoner"],"modelListEndpointUsuallyAvailable":true},
+    {"id":"groq","displayName":"Groq","type":"openai","defaultBaseUrl":"https://api.groq.com/openai/v1","docsUrl":"https://console.groq.com/docs","knownModels":[],"modelListEndpointUsuallyAvailable":true},
+    {"id":"together","displayName":"Together AI","type":"openai","defaultBaseUrl":"https://api.together.xyz/v1","docsUrl":"https://docs.together.ai/","knownModels":[],"modelListEndpointUsuallyAvailable":true},
+    {"id":"fireworks","displayName":"Fireworks AI","type":"openai","defaultBaseUrl":"https://api.fireworks.ai/inference/v1","docsUrl":"https://docs.fireworks.ai/","knownModels":[],"modelListEndpointUsuallyAvailable":true},
+    {"id":"mistral","displayName":"Mistral AI","type":"openai","defaultBaseUrl":"https://api.mistral.ai/v1","docsUrl":"https://docs.mistral.ai/","knownModels":["mistral-large-latest","mistral-small-latest","codestral-latest"],"modelListEndpointUsuallyAvailable":true},
+    {"id":"gemini-openai","displayName":"Google Gemini (OpenAI-compatible)","type":"openai","defaultBaseUrl":"https://generativelanguage.googleapis.com/v1beta/openai","docsUrl":"https://ai.google.dev/gemini-api/docs/openai","knownModels":["gemini-2.5-pro","gemini-2.5-flash"],"modelListEndpointUsuallyAvailable":true},
+    {"id":"xai","displayName":"xAI","type":"openai","defaultBaseUrl":"https://api.x.ai/v1","docsUrl":"https://docs.x.ai/","knownModels":["grok-3","grok-3-mini"],"modelListEndpointUsuallyAvailable":true},
+    {"id":"perplexity","displayName":"Perplexity","type":"openai","defaultBaseUrl":"https://api.perplexity.ai","docsUrl":"https://docs.perplexity.ai/","knownModels":["sonar","sonar-pro","sonar-reasoning"],"modelListEndpointUsuallyAvailable":true},
+    {"id":"ollama","displayName":"Ollama (localhost)","type":"openai","defaultBaseUrl":"http://localhost:11434/v1","docsUrl":"https://ollama.com/blog/openai-compatibility","knownModels":[],"modelListEndpointUsuallyAvailable":true},
+    {"id":"lm-studio","displayName":"LM Studio (localhost)","type":"openai","defaultBaseUrl":"http://localhost:1234/v1","docsUrl":"https://lmstudio.ai/docs/developer/openai-compat","knownModels":[],"modelListEndpointUsuallyAvailable":true},
+    {"id":"vllm","displayName":"vLLM (custom)","type":"openai","defaultBaseUrl":"http://localhost:8000/v1","docsUrl":"https://docs.vllm.ai/","knownModels":[],"modelListEndpointUsuallyAvailable":true},
+    {"id":"llama-cpp","displayName":"llama.cpp server (custom)","type":"openai","defaultBaseUrl":"http://localhost:8080/v1","docsUrl":"https://github.com/ggml-org/llama.cpp/tree/master/examples/server","knownModels":[],"modelListEndpointUsuallyAvailable":false},
+    {"id":"custom-openai","displayName":"Custom OpenAI-compatible","type":"openai","defaultBaseUrl":"","docsUrl":"","knownModels":[],"modelListEndpointUsuallyAvailable":false},
+    {"id":"custom-anthropic","displayName":"Custom Anthropic-compatible","type":"anthropic","defaultBaseUrl":"","docsUrl":"","knownModels":[],"modelListEndpointUsuallyAvailable":false}
+  ]
+}
