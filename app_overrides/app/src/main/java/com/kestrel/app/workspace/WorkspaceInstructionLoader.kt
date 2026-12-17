@@ -112,7 +112,7 @@ class WorkspaceInstructionLoader(
 
         val paragraphs = mutableMapOf<String, String>()
         active.forEach { file ->
-            file.content.split(Regex("\n\s*\n")).map { it.trim() }.filter { it.length >= 40 }.forEach { paragraph ->
+            file.content.split(Regex("""\n\s*\n""")).map { it.trim() }.filter { it.length >= 40 }.forEach { paragraph ->
                 val previous = paragraphs.putIfAbsent(paragraph, file.path)
                 if (previous != null && previous != file.path) {
                     warnings += "Similar instruction text appears in $previous and ${file.path}; review which rule should take precedence."
