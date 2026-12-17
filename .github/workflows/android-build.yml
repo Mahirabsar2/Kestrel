@@ -52,29 +52,6 @@ jobs:
           # Patch two Kotlin compile issues in the packed source snapshot.
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("app/src/main/java/com/kestrel/app/provider/ModelProvider.kt")
-          lines = p.read_text().splitlines()
-          idx = next((i for i, line in enumerate(lines) if "val turns = req.messages" in line), None)
-          if idx is not None:
-              lines[idx:idx + 2] = [
-                  '        val turnsJson = buildJsonArray {',
-                  '            req.messages.filter { it.role != MessageRole.SYSTEM }.forEach { m ->',
-                  '                add(buildJsonObject {',
-                  '                    put("role", if (m.role == MessageRole.ASSISTANT) "assistant" else "user")',
-                  '                    put("content", m.content)',
-                  '                })',
-                  '            }',
-                  '        }',
-                  '        val payload = buildJsonObject {',
-                  '            put("model", req.model)',
-                  '            put("max_tokens", req.maxOutputTokens)',
-                  '            put("system", system)',
-                  '            put("messages", turnsJson)',
-                  '        }.toString()'
-              ]
-          elif not any("val turnsJson = buildJsonArray" in line for line in lines):
-              raise SystemExit("Anthropic JSON payload patch did not match expected source")
-          p.write_text("\n".join(lines) + "\n")
           p = Path("app/src/main/java/com/kestrel/app/ui/KestrelApp.kt")
           lines = p.read_text().splitlines()
           if not any("import androidx.compose.foundation.isSystemInDarkTheme" in line for line in lines):
