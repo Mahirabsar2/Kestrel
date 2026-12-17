@@ -45,6 +45,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: gradle/actions/setup-gradle@v4
       - name: Assemble Android Studio project source
         run: |
@@ -79,14 +80,14 @@ jobs:
           KEY_ALIAS: ${{ secrets.KESTREL_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.KESTREL_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kestrel-release.jks"
             echo "KESTREL_KEYSTORE_PATH=$RUNNER_TEMP/kestrel-release.jks" >> "$GITHUB_ENV"
             echo "KESTREL_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
             echo "KESTREL_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "KESTREL_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
           else
-            echo "::warning::Release signing secrets are missing; using the debug key."
+            echo "::warning::One or more release signing secrets are missing; using the debug key."
           fi
       - name: Build debug APK
         if: github.event.inputs.build_type != 'release' && !startsWith(github.ref, 'refs/tags/v')
