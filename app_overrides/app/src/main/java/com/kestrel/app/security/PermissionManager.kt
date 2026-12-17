@@ -3,8 +3,11 @@ package com.kestrel.app.security
 import com.kestrel.app.model.PermissionMode
 import com.kestrel.app.model.RiskLevel
 
-class PermissionManager(var mode: PermissionMode = PermissionMode.ASK) {
-    private val alwaysAllowed = mutableSetOf<String>()
+class PermissionManager(
+    var mode: PermissionMode = PermissionMode.ASK,
+    initialAlwaysAllowed: Set<String> = emptySet()
+) {
+    private val alwaysAllowed = initialAlwaysAllowed.toMutableSet()
 
     fun decide(tool: String, risk: RiskLevel): Boolean = when {
         // Explicit policy: EXTERNAL and DANGEROUS actions always require a fresh approval.
