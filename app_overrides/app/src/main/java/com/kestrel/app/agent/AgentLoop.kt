@@ -12,7 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 class AgentLoop(
     private val provider: ModelProvider,
     private val registry: ToolRegistry,
-    private val permission: (String, RiskLevel) -> Boolean,
+    private val permission: suspend (String, RiskLevel, String) -> Boolean,
     private val maxIterations: Int = 25
 ) {
     fun run(
@@ -57,7 +57,7 @@ class AgentLoop(
                 }
 
                 val definition = tool.definition
-                if (!permission(call.name, definition.risk)) {
+                if (!permission(call.name, definition.risk, call.arguments)) {
                     val denied = ChatMessage(
                         MessageRole.TOOL,
                         "Approval is required for ${call.name}; the action was not run.",
