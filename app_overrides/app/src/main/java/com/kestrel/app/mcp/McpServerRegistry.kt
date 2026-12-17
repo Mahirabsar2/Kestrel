@@ -94,6 +94,7 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
             buildJsonObject {
                 put("id", row.id); put("name", row.name); put("url", row.url)
                 put("authHeaderName", row.authHeaderName); put("enabled", row.enabled)
+                put("allowInsecureLocal", row.allowInsecureLocal)
             }
         }).toString()).apply()
     }
@@ -141,6 +142,7 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
         all().filter { it.enabled }.forEach { server ->
             val serverConfig = config(server)
             try {
+                client.initialize(serverConfig)
                 val tools = client.listAllTools(serverConfig)
                 tools.forEach { raw ->
                     val item = raw as? JsonObject ?: return@forEach
@@ -187,13 +189,20 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
     private fun secretKey(id: String) = "mcp_auth_header_$id"
 
     private fun isAllowedUrl(value: String, allowInsecureLocal: Boolean): Boolean {
-        val url = value.trim().lowercase()
-        if (url.startsWith("https://")) return true
-        if (!allowInsecureLocal || !url.startsWith("http://")) return false
-        return url.startsWith("http://localhost") ||
-            url.startsWith("http://127.0.0.1") ||
-            url.startsWith("http://10.") ||
-            url.startsWith("http://192.168.") ||
-            Regex("""^http://172\.(1[6-9]|2[0-9]|3[01])\.""").containsMatchIn(url)
+        val uri = runCatching { java.net.URI(value.trim()) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        if (uri.userInfo != null) return false
+        if (scheme == "https") return true
+        if (scheme != "http" || !allowInsecureLocal) return false
+        if (host == "localhost") return true
+        val octets = host.split('.')
+        if (octets.size != 4 || octets.any { it.isEmpty() || it.length > 3 || it.any { c -> !c.isDigit() } }) return false
+        val ip = octets.map { it.toIntOrNull()?.takeIf { n -> n in 0..255 } ?: return false }
+        return ip[0] == 10 ||
+            (ip[0] == 192 && ip[1] == 168) ||
+            (ip[0] == 172 && ip[1] in 16..31) ||
+            ip[0] == 127
     }
+
 }
