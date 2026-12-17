@@ -29,6 +29,7 @@ import com.kestrel.app.agent.AgentLoop
 import com.kestrel.app.agent.PromptContext
 import com.kestrel.app.agent.SystemPromptBuilder
 import com.kestrel.app.security.PermissionManager
+import com.kestrel.app.settings.AppSettingsStore
 import com.kestrel.app.tools.BuiltInTools
 import com.kestrel.app.tools.ToolRegistry
 import com.kestrel.app.plugin.PluginManager
@@ -154,7 +155,10 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     val sessionId = remember { java.util.UUID.randomUUID().toString() }
     val workspaceStore = remember { WorkspaceStore(context) }
     val scope = rememberCoroutineScope()
-    val permissionManager = remember { PermissionManager(PermissionMode.ASK) }
+    val appSettings = remember { AppSettingsStore(context) }
+    val permissionManager = remember {
+        PermissionManager(appSettings.permissionMode(), appSettings.alwaysAllowedTools())
+    }
     var activeWorkspace by remember { mutableStateOf(workspaceStore.initialize()) }
     var workspaces by remember { mutableStateOf(workspaceStore.all()) }
     var showWorkspacePicker by remember { mutableStateOf(false) }
@@ -200,6 +204,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
         sent = history
         streamingText = ""
         message = ""
+        permissionManager.mode = appSettings.permissionMode()
         val providerConfig = store.active()
         activeProvider = providerConfig
         model = providerConfig?.model ?: context.getString(R.string.provider_unconfigured)
@@ -535,6 +540,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 Row {
                     TextButton(onClick = {
                         permissionManager.alwaysAllow(approval.name)
+                        appSettings.addAlwaysAllowed(approval.name)
                         approval.result.complete(true)
                     }) { Text("Always allow this tool") }
                     TextButton(onClick = { approval.result.complete(false) }) { Text("Deny") }
