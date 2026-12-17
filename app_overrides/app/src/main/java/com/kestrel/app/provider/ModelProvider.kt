@@ -65,7 +65,10 @@ private fun mapNetworkError(error: Exception): ProviderError = when (error) {
     is UnknownHostException -> ProviderError.DnsFailure(error)
     is ConnectException -> ProviderError.ConnectionRefused(error)
     is SSLHandshakeException -> ProviderError.TlsFailure(error)
-    is java.net.SocketTimeoutException -> ProviderError.ReadTimeout(error)
+    is java.net.SocketTimeoutException -> {
+        if (error.message.orEmpty().contains("connect", ignoreCase = true)) ProviderError.ConnectTimeout(error)
+        else ProviderError.ReadTimeout(error)
+    }
     is IOException -> ProviderError.NoInternet(error)
     else -> ProviderError.InvalidResponse()
 }
