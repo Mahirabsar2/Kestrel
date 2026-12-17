@@ -7,13 +7,16 @@ import java.util.UUID
 class CheckpointStore(private val dao: CheckpointDao) {
     suspend fun save(sessionId: String, path: String, previousContent: String) {
         require(sessionId.isNotBlank()) { "A session ID is required to create a checkpoint." }
+        val existing = dao.forSession(sessionId)
+        val lastTimestamp = existing.maxOfOrNull { it.createdAt } ?: 0L
+        val checkpointTimestamp = maxOf(System.currentTimeMillis(), lastTimestamp + 1L)
         dao.insert(
             CheckpointEntity(
                 id = UUID.randomUUID().toString(),
                 sessionId = sessionId,
                 path = path,
                 previousContent = previousContent,
-                createdAt = System.currentTimeMillis()
+                createdAt = checkpointTimestamp
             )
         )
         val checkpoints = dao.forSession(sessionId).sortedBy { it.createdAt }
