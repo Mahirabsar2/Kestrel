@@ -107,6 +107,33 @@ class McpServerRegistry(context: Context, private val client: McpClient = McpCli
         allowInsecureLocal = server.allowInsecureLocal
     )
 
+    fun importConfigJson(source: String): List<String> {
+        val root = json.parseToJsonElement(source) as? JsonObject
+            ?: throw IllegalArgumentException("MCP config must be a JSON object.")
+        val servers = root["mcpServers"] as? JsonObject
+            ?: throw IllegalArgumentException("MCP config does not contain an 'mcpServers' object.")
+        val imported = mutableListOf<String>()
+        servers.forEach { (name, raw) ->
+            val item = raw as? JsonObject ?: return@forEach
+            val url = item["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return@forEach
+            val headers = item["headers"] as? JsonObject
+            val headerName = headers?.keys?.firstOrNull() ?: "Authorization"
+            val hasHeaderValue = headers?.isNotEmpty() == true
+            save(
+                name = name,
+                url = url,
+                authHeaderName = headerName,
+                authHeaderValue = "",
+                allowInsecureLocal = false
+            )
+            imported += if (hasHeaderValue) {
+                "$name (authentication value not imported; enter it in encrypted settings)"
+            } else name
+        }
+        return imported
+    }
+
     suspend fun test(server: SavedMcpServer): JsonObject = client.initialize(config(server))
 
     suspend fun registerTools(registry: ToolRegistry): List<McpLoadIssue> {
