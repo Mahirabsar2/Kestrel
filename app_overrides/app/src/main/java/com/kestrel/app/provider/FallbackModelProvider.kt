@@ -43,20 +43,24 @@ class FallbackModelProvider(
     override fun stream(req: ChatRequest): Flow<ChatChunk> = flow {
         var lastError: Throwable? = null
         candidates.forEachIndexed { index, candidate ->
-            var emittedAny = false
+            var responseStarted = false
             try {
-                if (index > 0) {
-                    emit(ChatChunk(text = "Kestrel switched to fallback provider '${candidate.name}' after the previous provider failed.\n\n"))
-                    emittedAny = true
-                }
                 candidate.provider.stream(req.copy(model = candidate.model)).collect { chunk ->
-                    if (chunk.text.isNotEmpty() || chunk.toolCalls.isNotEmpty() || chunk.finished) emittedAny = true
+                    if (!responseStarted && index > 0) {
+                        emit(ChatChunk(text = "Kestrel switched to fallback provider '${candidate.name}' after the previous provider failed.\n\n"))
+                    }
+                    if (chunk.text.isNotEmpty() || chunk.toolCalls.isNotEmpty() || chunk.finished) {
+                        responseStarted = true
+                    }
                     emit(chunk)
+                }
+                if (index > 0 && !responseStarted) {
+                    emit(ChatChunk(text = "Kestrel used fallback provider '${candidate.name}'.\n\n"))
                 }
                 return@flow
             } catch (error: Throwable) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                if (emittedAny) throw error
+                if (responseStarted) throw error
                 lastError = error
             }
         }
