@@ -12,7 +12,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.StatFs
 import android.net.Uri
-import com.kestrel.app.R
 import com.kestrel.app.model.RiskLevel
 import com.kestrel.app.model.ToolDefinition
 import com.kestrel.app.model.ToolResult
@@ -128,7 +127,7 @@ class DeviceTools(private val context: Context) {
             } else {
                 @Suppress("DEPRECATION")
                 android.app.Notification.Builder(context)
-            }.setSmallIcon(R.drawable.ic_notification)
+            }.setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(body)
                 .build()
