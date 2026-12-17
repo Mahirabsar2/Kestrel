@@ -36,6 +36,7 @@ import com.kestrel.app.mcp.McpServerRegistry
 import com.kestrel.app.workspace.WorkspaceStore
 import com.kestrel.app.workspace.WorkspaceFileTools
 import com.kestrel.app.workspace.WorkspaceInstructionLoader
+import com.kestrel.app.workspace.SkillCommandRepository
 import com.kestrel.app.memory.MemoryTools
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
@@ -222,6 +223,13 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 val provider = store.provider(providerConfig)
                 val registry = ToolRegistry().also { BuiltInTools(it) }
                 WorkspaceFileTools(context, activeWorkspace).register(registry)
+                val skillCommands = SkillCommandRepository(
+                    context,
+                    com.kestrel.app.workspace.WorkspaceFileAccess(context, activeWorkspace)
+                )
+                skillCommands.registerTools(registry)
+                val availableSkills = skillCommands.listSkills()
+                val availableCommands = skillCommands.listCommands()
                 val application = context.applicationContext as com.kestrel.app.KestrelApplication
                 val memoryTools = MemoryTools(application.database.memories())
                 memoryTools.register(registry)
@@ -249,8 +257,8 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                         replyLanguage = "Auto"
                     ),
                     tools = registry.list(),
-                    skills = emptyList(),
-                    commands = emptyList(),
+                    skills = availableSkills.map { "${it.name}: ${it.description}" },
+                    commands = availableCommands.map { "/${it.name}: ${it.description} ${it.argumentHint}" },
                     plugins = loadedPlugins.map { "${it.name} v${it.version}: ${it.tools.joinToString { tool -> tool.name }}" },
                     mcp = enabledMcpServers.map { server ->
                         val issue = mcpIssues.firstOrNull { it.serverName == server.name }
