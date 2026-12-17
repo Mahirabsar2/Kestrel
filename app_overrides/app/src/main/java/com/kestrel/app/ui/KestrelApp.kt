@@ -21,6 +21,19 @@ import com.kestrel.app.R
 import com.kestrel.app.model.ChatMessage
 import com.kestrel.app.model.ChatRequest
 import com.kestrel.app.model.MessageRole
+import com.kestrel.app.model.PermissionMode
+import com.kestrel.app.model.RiskLevel
+import com.kestrel.app.model.ToolContext
+import com.kestrel.app.agent.AgentLoop
+import com.kestrel.app.agent.PromptContext
+import com.kestrel.app.agent.SystemPromptBuilder
+import com.kestrel.app.security.PermissionManager
+import com.kestrel.app.tools.BuiltInTools
+import com.kestrel.app.tools.ToolRegistry
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import java.time.ZonedDateTime
+import java.util.TimeZone
 import com.kestrel.app.provider.ProviderSettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -134,12 +147,23 @@ fun KestrelApp() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+private data class PendingToolApproval(
+    val name: String,
+    val risk: RiskLevel,
+    val arguments: String,
+    val result: CompletableDeferred<Boolean>
+)
+
 @Composable
 private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     var message by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
     val store = remember { ProviderSettingsStore(context) }
     val scope = rememberCoroutineScope()
+    val permissionManager = remember { PermissionManager(PermissionMode.ASK) }
+    val registry = remember {
+        ToolRegistry().also { BuiltInTools(it) }
+    }
     var activeProvider by remember { mutableStateOf(store.active()) }
     var workspace by remember { mutableStateOf(context.getString(R.string.workspace_empty)) }
     var model by remember { mutableStateOf(activeProvider?.model ?: context.getString(R.string.provider_unconfigured)) }
@@ -148,6 +172,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     var currentJob by remember { mutableStateOf<Job?>(null) }
     var attachmentUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var attachmentName by remember { mutableStateOf<String?>(null) }
+    var pendingApproval by remember { mutableStateOf<PendingToolApproval?>(null) }
 
     val attachmentPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -177,17 +202,54 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                     )
                     return@launch
                 }
+
                 val provider = store.provider(providerConfig)
-                val responseText = StringBuilder()
-                val returnedToolCalls = mutableListOf<com.kestrel.app.model.ToolCall>()
-                provider.stream(ChatRequest(providerConfig.model, history)).collect { chunk ->
-                    if (chunk.text.isNotEmpty()) responseText.append(chunk.text)
-                    if (chunk.toolCalls.isNotEmpty()) returnedToolCalls += chunk.toolCalls
+                val now = ZonedDateTime.now()
+                val systemPrompt = SystemPromptBuilder.build(
+                    PromptContext(
+                        dateTime = now.toString(),
+                        timezone = TimeZone.getDefault().id,
+                        device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+                        androidVersion = android.os.Build.VERSION.RELEASE ?: "unknown",
+                        workspace = workspace,
+                        scope = "app-selected workspace",
+                        permissionMode = permissionManager.mode.name,
+                        planMode = permissionManager.mode == PermissionMode.PLAN,
+                        replyLanguage = "Auto"
+                    ),
+                    tools = registry.list(),
+                    skills = emptyList(),
+                    commands = emptyList(),
+                    plugins = listOf("Notes (local notes plugin)"),
+                    mcp = emptyList(),
+                    memory = "",
+                    instructions = ""
+                )
+                val agentMessages = listOf(ChatMessage(MessageRole.SYSTEM, systemPrompt)) + history
+                val agent = AgentLoop(
+                    provider = provider,
+                    registry = registry,
+                    permission = { toolName, risk, arguments ->
+                        if (permissionManager.decide(toolName, risk)) {
+                            true
+                        } else {
+                            val decision = CompletableDeferred<Boolean>()
+                            pendingApproval = PendingToolApproval(toolName, risk, arguments, decision)
+                            try {
+                                decision.await()
+                            } finally {
+                                pendingApproval = null
+                            }
+                        }
+                    }
+                )
+                agent.run(
+                    messages = agentMessages,
+                    model = providerConfig.model,
+                    context = ToolContext(sessionId = "local-chat", source = "chat")
+                ).collect { event ->
+                    sent = sent + event
                 }
-                val answer = if (returnedToolCalls.isNotEmpty()) {
-                    "This model returned a tool call, but its tool capability has not been enabled by a successful provider probe. Open Providers to run diagnosis."
-                } else responseText.toString().ifBlank { "The provider returned an empty response. Try again or check its model and endpoint." }
-                sent = sent + ChatMessage(MessageRole.ASSISTANT, answer)
             } catch (cancelled: CancellationException) {
                 sent = sent + ChatMessage(MessageRole.ASSISTANT, context.getString(R.string.stopped))
                 throw cancelled
@@ -320,6 +382,41 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 }
             }
         }
+    }
+
+    pendingApproval?.let { approval ->
+        AlertDialog(
+            onDismissRequest = { approval.result.complete(false) },
+            title = { Text("Approve tool action?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Tool: ${approval.name}")
+                    Text("Risk: ${approval.risk.name}")
+                    Text("Arguments:")
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(approval.arguments, Modifier.fillMaxWidth().padding(10.dp))
+                    }
+                    if (approval.risk == RiskLevel.EXTERNAL || approval.risk == RiskLevel.DANGEROUS) {
+                        Text("This risk level always requires approval for every action.")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { approval.result.complete(true) }) { Text("Allow once") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        permissionManager.alwaysAllow(approval.name)
+                        approval.result.complete(true)
+                    }) { Text("Always allow this tool") }
+                    TextButton(onClick = { approval.result.complete(false) }) { Text("Deny") }
+                }
+            }
+        )
     }
 }
 
