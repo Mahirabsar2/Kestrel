@@ -34,8 +34,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "Git checkout does not yet support this repository's SHA-256 object format; using GitHub's source archive API."
-          curl --fail --location --location-trusted --retry 3 \
+          echo "Using GitHub's source archive API because this repository uses SHA-256 Git objects."
+          curl --fail --location --retry 3 \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
@@ -50,9 +50,12 @@ jobs:
           cache-enabled: true
       - name: Assemble Android Studio project source
         run: |
-          cat bundle/parts/* > KestrelProject.tar.gz
-          tar -xzf KestrelProject.tar.gz -C .
+          cat bundle/archive/* > "$RUNNER_TEMP/KestrelProject.tar.gz"
+          gzip -t "$RUNNER_TEMP/KestrelProject.tar.gz"
+          tar -tzf "$RUNNER_TEMP/KestrelProject.tar.gz" >/dev/null
+          tar -xzf "$RUNNER_TEMP/KestrelProject.tar.gz" -C "$GITHUB_WORKSPACE"
           chmod +x gradlew
+          test -f gradle/wrapper/gradle-wrapper.jar
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
       - name: Lint
@@ -131,7 +134,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl --fail --location --location-trusted --retry 3 \
+          curl --fail --location --retry 3 \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
