@@ -54,12 +54,12 @@ class WorkspaceFileTools(
                 RiskLevel.WRITE,
                 """{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}"""
             )
-        ) { args, _ ->
+        ) { args, toolContext ->
             val path = args["path"]?.jsonPrimitive?.content.orEmpty()
             val body = args["content"]?.jsonPrimitive?.content.orEmpty()
             val previous = runCatching { access.readFile(path) }.getOrNull()
             checkpoints.save(
-                context.sessionId,
+                toolContext.sessionId,
                 path,
                 previous ?: CheckpointStore.NEW_FILE_MARKER
             )
@@ -74,12 +74,12 @@ class WorkspaceFileTools(
                 RiskLevel.WRITE,
                 """{"type":"object","properties":{"path":{"type":"string"},"old_text":{"type":"string"},"new_text":{"type":"string"}},"required":["path","old_text","new_text"]}"""
             )
-        ) { args, _ ->
+        ) { args, toolContext ->
             val path = args["path"]?.jsonPrimitive?.content.orEmpty()
             val oldText = args["old_text"]?.jsonPrimitive?.content.orEmpty()
             val newText = args["new_text"]?.jsonPrimitive?.content.orEmpty()
             val previous = access.readFile(path)
-            checkpoints.save(context.sessionId, path, previous)
+            checkpoints.save(toolContext.sessionId, path, previous)
             access.editFile(path, oldText, newText)
             ToolResult("Updated the unique matching text in $path. A checkpoint was saved before the change.")
         })
