@@ -113,6 +113,17 @@ jobs:
           find app/src/main/java/com/kestrel/app -type f -name '*.kt' -print0 | xargs -0 grep -nE 'PermissionPlan|permissionPlan|PlanMode|READ_ONLY|READ_WRITE|AutoApprove|ApprovalMode' || true
           chmod +x gradlew
           test -f gradle/wrapper/gradle-wrapper.jar
+      - name: Package extracted project source for verification
+        run: |
+          tar -czf "$RUNNER_TEMP/kestrel-source-snapshot.tar.gz" \
+            --exclude='./.git' --exclude='./.gradle' --exclude='**/build' .
+      - name: Upload extracted source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-source-snapshot
+          path: ${{ runner.temp }}/kestrel-source-snapshot.tar.gz
+          retention-days: 3
+          compression-level: 0
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
       - name: Lint
