@@ -38,6 +38,7 @@ import com.kestrel.app.workspace.WorkspaceFileTools
 import com.kestrel.app.workspace.WorkspaceInstructionLoader
 import com.kestrel.app.workspace.SkillCommandRepository
 import com.kestrel.app.memory.MemoryTools
+import com.kestrel.app.hooks.HookEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import java.time.ZonedDateTime
@@ -231,6 +232,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 val availableSkills = skillCommands.listSkills()
                 val availableCommands = skillCommands.listCommands()
                 val application = context.applicationContext as com.kestrel.app.KestrelApplication
+                val hookEngine = HookEngine(application.database.generic())
                 val memoryTools = MemoryTools(application.database.memories())
                 memoryTools.register(registry)
                 val memoryIndex = memoryTools.index()
@@ -272,7 +274,17 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                     provider = provider,
                     registry = registry,
                     permission = { toolName, risk, arguments ->
-                        if (permissionManager.decide(toolName, risk)) {
+                        val hookResult = hookEngine.beforeTool(toolName, arguments)
+                        hookResult.notifications.forEach { notice ->
+                            sent = sent + ChatMessage(MessageRole.SYSTEM, notice)
+                        }
+                        if (hookResult.blocked) {
+                            sent = sent + ChatMessage(
+                                MessageRole.SYSTEM,
+                                "A before-tool hook blocked '$toolName'. Disable or edit the matching hook in Settings > Hooks to allow it."
+                            )
+                            false
+                        } else if (permissionManager.decide(toolName, risk) && !hookResult.requireApproval) {
                             true
                         } else {
                             val decision = CompletableDeferred<Boolean>()
@@ -282,6 +294,18 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                             } finally {
                                 pendingApproval = null
                             }
+                        }
+                    },
+                    afterTool = { toolName, arguments, result ->
+                        val hookResult = hookEngine.afterTool(toolName, arguments, result)
+                        hookResult.notifications.forEach { notice ->
+                            sent = sent + ChatMessage(MessageRole.SYSTEM, notice)
+                        }
+                        if (hookResult.blocked) {
+                            sent = sent + ChatMessage(
+                                MessageRole.SYSTEM,
+                                "An after-tool hook matched '$toolName' and reported a block. The tool already ran; after-tool hooks cannot roll it back."
+                            )
                         }
                     }
                 )
