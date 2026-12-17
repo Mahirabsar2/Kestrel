@@ -92,7 +92,7 @@ jobs:
               needle = "mode == PermissionMode.AUTO_READ && risk == RiskLevel.READ -> true"
               if needle not in source:
                   raise SystemExit("Permission policy patch did not match expected AUTO_READ rule")
-              source = source.replace(needle, needle + "\\n        " + plan_rule, 1)
+              source = source.replace(needle, needle + "\n        " + plan_rule, 1)
               p.write_text(source)
           PY
           # Keep SDK 34 compatibility for the requested Android target baseline.
