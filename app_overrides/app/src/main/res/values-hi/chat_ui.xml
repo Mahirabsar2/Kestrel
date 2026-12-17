@@ -11,4 +11,5 @@
     <string name="working_label">काम हो रहा है…</string>
     <string name="workspace_chip">वर्कस्पेस</string>
     <string name="model_chip">मॉडल</string>
+    <string name="hooks">हुक</string>
 </resources>
