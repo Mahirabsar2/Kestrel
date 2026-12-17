@@ -6,5 +6,4 @@
     <string name="automation_open_settings">فتح إعدادات إمكانية الوصول في Android</string>
     <string name="automation_status_enabled">أتمتة Kestrel مفعّلة. فعّل Kestrel أيضًا في إعدادات إمكانية الوصول في Android.</string>
     <string name="automation_status_disabled">أتمتة Kestrel متوقفة.</string>
-    <string name="accessibility_service_description">يسمح لـ Kestrel بقراءة الشاشة الظاهرة وتنفيذ إجراءات إمكانية الوصول المعتمدة من المستخدم.</string>
 </resources>
