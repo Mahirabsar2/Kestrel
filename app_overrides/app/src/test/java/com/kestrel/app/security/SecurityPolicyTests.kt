@@ -58,7 +58,7 @@ class SecurityPolicyTests {
         assertTrue(fake.advertisedTools.all { it == "lookup" })
     }
 
-    @Test fun subAgentDepthIsLimitedToTwo() = runBlocking {
+    @Test fun subAgentDepthIsLimitedToTwo() {
         val registry = ToolRegistry()
         val runner = SubAgentRunner(registry, ReadOnlySubAgentFakeProvider())
         assertThrows(IllegalArgumentException::class.java) {
