@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language">भाषा</string>
+    <string name="language_system">सिस्टम की भाषा</string>
+    <string name="language_english">अंग्रेज़ी</string>
+    <string name="language_bangla">बांग्ला</string>
+    <string name="language_arabic">अरबी</string>
+    <string name="language_hindi">हिंदी</string>
+    <string name="language_updated">भाषा अपडेट हो गई।</string>
+    <string name="onboarding_skip">छोड़ें</string>
+    <string name="onboarding_next">आगे</string>
+    <string name="onboarding_finish">शुरू करें</string>
+    <string name="onboarding_language_title">अपनी भाषा चुनें</string>
+    <string name="onboarding_provider_title">कस्टम प्रोवाइडर जोड़ें</string>
+    <string name="onboarding_workspace_title">वर्कस्पेस चुनें</string>
+    <string name="onboarding_permission_title">अनुमति मोड चुनें</string>
+    <string name="onboarding_provider_hint">आप Providers में OpenAI-compatible या Anthropic-compatible endpoint अभी या बाद में जोड़कर जाँच सकते हैं।</string>
+    <string name="onboarding_workspace_hint">मौजूदा फ़ोल्डर खोलें या वर्कस्पेस को Kestrel के अंदर रखें।</string>
+    <string name="onboarding_permission_hint">इसे बाद में Settings में बदल सकते हैं। बाहरी और खतरनाक कार्रवाइयों के लिए हमेशा अनुमति ली जाती है।</string>
+</resources>
