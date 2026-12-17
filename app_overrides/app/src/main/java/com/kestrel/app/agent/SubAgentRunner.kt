@@ -26,7 +26,7 @@ class SubAgentRunner(private val registry: ToolRegistry, private val provider: M
         val loop = AgentLoop(
             provider = provider,
             registry = readOnlyRegistry,
-            permission = { name, risk ->
+            permission = { name, risk, _ ->
                 risk == RiskLevel.READ && parentPermission(name, risk)
             },
             maxIterations = maxIterations.coerceIn(1, 10)
