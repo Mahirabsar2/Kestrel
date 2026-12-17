@@ -33,7 +33,6 @@ import com.kestrel.app.settings.AppSettingsStore
 import com.kestrel.app.tools.BuiltInTools
 import com.kestrel.app.tools.ToolRegistry
 import com.kestrel.app.plugin.PluginManager
-import com.kestrel.app.mcp.McpServerRegistry
 import com.kestrel.app.workspace.WorkspaceStore
 import com.kestrel.app.workspace.WorkspaceFileTools
 import com.kestrel.app.workspace.WorkspaceInstructionLoader
@@ -102,7 +101,6 @@ fun KestrelApp() {
                     R.string.skills to "skills",
                     R.string.commands to "commands",
                     R.string.plugins to "plugins",
-                    R.string.mcp to "mcp",
                     R.string.schedules to "schedules",
                     R.string.diagnostics to "diagnostics",
                     R.string.settings to "settings"
@@ -135,7 +133,6 @@ fun KestrelApp() {
             composable("skills") { SkillsCommandsScreen("skills", onBack = { nav.popBackStack() }) }
             composable("commands") { SkillsCommandsScreen("commands", onBack = { nav.popBackStack() }) }
             composable("plugins") { PluginsScreen(onBack = { nav.popBackStack() }) }
-            composable("mcp") { McpScreen(onBack = { nav.popBackStack() }) }
             composable("schedules") { SchedulesScreen(onBack = { nav.popBackStack() }) }
             composable("hooks") { HooksScreen(onBack = { nav.popBackStack() }) }
             composable("diagnostics") { DiagnosticsScreen(onBack = { nav.popBackStack() }) }
@@ -252,9 +249,6 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 val memoryIndex = memoryTools.index()
                 val pluginManager = PluginManager(context, application.database.notes())
                 val loadedPlugins = pluginManager.registerEnabled(registry)
-                val mcpRegistry = McpServerRegistry(context)
-                val mcpIssues = mcpRegistry.registerTools(registry)
-                val enabledMcpServers = mcpRegistry.all().filter { it.enabled }
                 val instructionLoad = WorkspaceInstructionLoader(context, activeWorkspace).load(prompt)
                 instructionLoad.warnings.forEach { warning ->
                     sent = sent + ChatMessage(MessageRole.SYSTEM, warning)
@@ -276,10 +270,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                     skills = availableSkills.map { "${it.name}: ${it.description}" },
                     commands = availableCommands.map { "/${it.name}: ${it.description} ${it.argumentHint}" },
                     plugins = loadedPlugins.map { "${it.name} v${it.version}: ${it.tools.joinToString { tool -> tool.name }}" },
-                    mcp = enabledMcpServers.map { server ->
-                        val issue = mcpIssues.firstOrNull { it.serverName == server.name }
-                        if (issue == null) "${server.name} (${server.url})" else "${server.name}: unavailable - ${issue.message}"
-                    },
+                    mcp = emptyList(),
                     memory = memoryIndex,
                     instructions = instructionLoad.instructions
                 )
