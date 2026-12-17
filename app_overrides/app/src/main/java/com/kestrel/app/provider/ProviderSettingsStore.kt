@@ -81,10 +81,68 @@ class ProviderSettingsStore(context: Context) {
 
     fun apiKey(provider: SavedProvider): String? = secrets.get(secretKey(provider.id))
 
-    fun provider(saved: SavedProvider, profile: CapabilityProfile = CapabilityProfile()): ModelProvider {
+    fun profile(saved: SavedProvider): CapabilityProfile {
+        val key = profileKey(saved.id, saved.model)
+        val data = prefs.getString(key, null) ?: return CapabilityProfile()
+        return runCatching {
+            val item = json.parseToJsonElement(data).jsonObject
+            CapabilityProfile(
+                nativeTools = item["nativeTools"]?.jsonPrimitive?.booleanOrNull ?: false,
+                parallelToolCalls = item["parallelToolCalls"]?.jsonPrimitive?.booleanOrNull ?: false,
+                streaming = item["streaming"]?.jsonPrimitive?.booleanOrNull ?: false,
+                streamingToolCalls = item["streamingToolCalls"]?.jsonPrimitive?.booleanOrNull ?: false,
+                systemRole = item["systemRole"]?.jsonPrimitive?.booleanOrNull ?: false,
+                toolRole = item["toolRole"]?.jsonPrimitive?.booleanOrNull ?: false,
+                vision = item["vision"]?.jsonPrimitive?.booleanOrNull ?: false,
+                jsonMode = item["jsonMode"]?.jsonPrimitive?.booleanOrNull ?: false,
+                reasoningFields = runCatching {
+                    ReasoningField.valueOf(item["reasoningFields"]?.jsonPrimitive?.content ?: "NONE")
+                }.getOrDefault(ReasoningField.NONE),
+                maxTokensField = runCatching {
+                    MaxTokensField.valueOf(item["maxTokensField"]?.jsonPrimitive?.content ?: "MAX_TOKENS")
+                }.getOrDefault(MaxTokensField.MAX_TOKENS),
+                supportsTemperature = item["supportsTemperature"]?.jsonPrimitive?.booleanOrNull ?: false,
+                contextWindowTokens = item["contextWindowTokens"]?.jsonPrimitive?.intOrNull,
+                probedAt = item["probedAt"]?.jsonPrimitive?.longOrNull,
+                probeVersion = item["probeVersion"]?.jsonPrimitive?.intOrNull ?: 1,
+                textProtocolWorks = item["textProtocolWorks"]?.jsonPrimitive?.booleanOrNull ?: false
+            )
+        }.getOrDefault(CapabilityProfile())
+    }
+
+    fun saveProfile(providerId: String, model: String, profile: CapabilityProfile) {
+        val data = buildJsonObject {
+            put("nativeTools", profile.nativeTools)
+            put("parallelToolCalls", profile.parallelToolCalls)
+            put("streaming", profile.streaming)
+            put("streamingToolCalls", profile.streamingToolCalls)
+            put("systemRole", profile.systemRole)
+            put("toolRole", profile.toolRole)
+            put("vision", profile.vision)
+            put("jsonMode", profile.jsonMode)
+            put("reasoningFields", profile.reasoningFields.name)
+            put("maxTokensField", profile.maxTokensField.name)
+            put("supportsTemperature", profile.supportsTemperature)
+            profile.contextWindowTokens?.let { put("contextWindowTokens", it) }
+            profile.probedAt?.let { put("probedAt", it) }
+            put("probeVersion", profile.probeVersion)
+            put("textProtocolWorks", profile.textProtocolWorks)
+        }.toString()
+        prefs.edit().putString(profileKey(providerId, model), data).apply()
+    }
+
+    fun resetProfile(providerId: String, model: String) {
+        prefs.edit().remove(profileKey(providerId, model)).apply()
+    }
+
+    fun provider(saved: SavedProvider, profile: CapabilityProfile? = null): ModelProvider {
         val key = apiKey(saved).orEmpty()
         require(key.isNotBlank()) { "Add the API key for this provider." }
-        val config = ProviderConfig(saved.baseUrl, key, saved.model, allowInsecureLocal = saved.allowInsecureLocal, profile = profile)
+        val config = ProviderConfig(
+            saved.baseUrl, key, saved.model,
+            allowInsecureLocal = saved.allowInsecureLocal,
+            profile = profile ?: profile(saved)
+        )
         return if (saved.type == "anthropic") AnthropicCompatibleProvider(config)
         else OpenAICompatibleProvider(config)
     }
@@ -104,5 +162,6 @@ class ProviderSettingsStore(context: Context) {
         }
     }
 
+    private fun profileKey(providerId: String, model: String) = "provider_profile_${providerId}_${model}"
     private fun secretKey(id: String) = "provider_api_key_$id"
 }
