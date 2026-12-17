@@ -88,6 +88,7 @@ class OpenAiStreamAccumulator {
 
     private val calls = sortedMapOf<Int, CallBuilder>()
     private var fallbackIndex = 0
+    private var activeFallbackIndex: Int? = null
 
     fun acceptLine(line: String): StreamDelta? {
         val trimmed = line.trimStart()
@@ -102,11 +103,20 @@ class OpenAiStreamAccumulator {
         val toolDeltas = delta["tool_calls"] as? JsonArray
         toolDeltas?.forEach { item ->
             val obj = item as? JsonObject ?: return@forEach
-            val index = obj["index"]?.jsonPrimitive?.intOrNull ?: fallbackIndex
+            val fn = obj["function"] as? JsonObject
+            val explicitIndex = obj["index"]?.jsonPrimitive?.intOrNull
+            val hasNewCallMarker = obj["id"]?.jsonPrimitive?.contentOrNull?.isNotBlank() == true ||
+                fn?.get("name")?.jsonPrimitive?.contentOrNull?.isNotBlank() == true
+            val index = explicitIndex ?: if (hasNewCallMarker && activeFallbackIndex != null) {
+                fallbackIndex++
+                fallbackIndex - 1
+            } else {
+                activeFallbackIndex ?: 0
+            }
+            if (explicitIndex == null) activeFallbackIndex = index
             fallbackIndex = maxOf(fallbackIndex, index + 1)
             val builder = calls.getOrPut(index) { CallBuilder() }
             obj["id"]?.jsonPrimitive?.contentOrNull?.let { if (it.isNotBlank()) builder.id = it }
-            val fn = obj["function"] as? JsonObject
             fn?.get("name")?.jsonPrimitive?.contentOrNull?.let { builder.name += it }
             fn?.get("arguments")?.jsonPrimitive?.contentOrNull?.let { builder.arguments.append(it) }
         }
