@@ -96,7 +96,6 @@ fun KestrelApp() {
                     R.string.plugins to "plugins",
                     R.string.mcp to "mcp",
                     R.string.schedules to "schedules",
-                    "Hooks" to "hooks",
                     R.string.diagnostics to "diagnostics",
                     R.string.settings to "settings"
                 ).forEach { (label, route) ->
@@ -107,6 +106,12 @@ fun KestrelApp() {
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                 }
+                NavigationDrawerItem(
+                    label = { Text("Hooks") },
+                    selected = false,
+                    onClick = { nav.navigate("hooks"); drawer = false },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                )
             }
         },
         gesturesEnabled = drawer
