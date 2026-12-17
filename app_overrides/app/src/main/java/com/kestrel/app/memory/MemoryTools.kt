@@ -89,6 +89,6 @@ class MemoryTools(private val dao: MemoryDao) {
     suspend fun index(): String = store.renderIndex(store.search("").take(200))
 
     private fun looksLikeSecret(value: String): Boolean =
-        Regex("(?i)(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN PRIVATE KEY-----|password\s*[:=])")
+        Regex("""(?i)(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN PRIVATE KEY-----|password\s*[:=])""")
             .containsMatchIn(value)
 }
