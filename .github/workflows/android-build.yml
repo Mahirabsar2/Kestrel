@@ -58,22 +58,26 @@ jobs:
           from pathlib import Path
           p = Path("app/src/main/java/com/kestrel/app/provider/ModelProvider.kt")
           s = p.read_text()
-          old = '''        val turns = req.messages.filter { it.role != MessageRole.SYSTEM }.map { m -> mapOf("role" to if (m.role == MessageRole.ASSISTANT) "assistant" else "user", "content" to m.content) }
-        val payload = Json.encodeToString(JsonObject.serializer(), buildJsonObject { put("model", req.model); put("max_tokens", req.maxOutputTokens); put("system", system); put("messages", Json.parseToJsonElement(Json.encodeToString(turns))) })'''
-          new = '''        val turnsJson = buildJsonArray {
-            req.messages.filter { it.role != MessageRole.SYSTEM }.forEach { m ->
-                add(buildJsonObject {
-                    put("role", if (m.role == MessageRole.ASSISTANT) "assistant" else "user")
-                    put("content", m.content)
-                })
-            }
-        }
-        val payload = buildJsonObject {
-            put("model", req.model)
-            put("max_tokens", req.maxOutputTokens)
-            put("system", system)
-            put("messages", turnsJson)
-        }.toString()'''
+          old = (
+              "        val turns = req.messages.filter { it.role != MessageRole.SYSTEM }.map { m -> mapOf(\"role\" to if (m.role == MessageRole.ASSISTANT) \"assistant\" else \"user\", \"content\" to m.content) }\\n"
+              "        val payload = Json.encodeToString(JsonObject.serializer(), buildJsonObject { put(\"model\", req.model); put(\"max_tokens\", req.maxOutputTokens); put(\"system\", system); put(\"messages\", Json.parseToJsonElement(Json.encodeToString(turns))) })"
+          )
+          new = (
+              "        val turnsJson = buildJsonArray {\\n"
+              "            req.messages.filter { it.role != MessageRole.SYSTEM }.forEach { m ->\\n"
+              "                add(buildJsonObject {\\n"
+              "                    put(\"role\", if (m.role == MessageRole.ASSISTANT) \"assistant\" else \"user\")\\n"
+              "                    put(\"content\", m.content)\\n"
+              "                })\\n"
+              "            }\\n"
+              "        }\\n"
+              "        val payload = buildJsonObject {\\n"
+              "            put(\"model\", req.model)\\n"
+              "            put(\"max_tokens\", req.maxOutputTokens)\\n"
+              "            put(\"system\", system)\\n"
+              "            put(\"messages\", turnsJson)\\n"
+              "        }.toString()"
+          )
           if old in s:
               s = s.replace(old, new)
           elif "val turnsJson = buildJsonArray" not in s:
