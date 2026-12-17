@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_subtitle">مساعدك الذكي لمساحة العمل</string>
+    <string name="chat_disclaimer">قد يخطئ Kestrel. تحقّق من المعلومات المهمة.</string>
+    <string name="drawer_subtitle">مساحة عملك الذكية</string>
+    <string name="drawer_section_workspace">مساحة العمل</string>
+    <string name="drawer_section_tools">الأدوات</string>
+    <string name="drawer_section_settings">التفضيلات</string>
+    <string name="assistant_label">KESTREL</string>
+    <string name="tool_result_label">نتيجة الأداة</string>
+    <string name="working_label">جارٍ العمل…</string>
+    <string name="workspace_chip">مساحة العمل</string>
+    <string name="model_chip">النموذج</string>
+</resources>
