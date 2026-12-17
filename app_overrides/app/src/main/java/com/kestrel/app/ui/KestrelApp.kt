@@ -31,6 +31,7 @@ import com.kestrel.app.agent.SystemPromptBuilder
 import com.kestrel.app.security.PermissionManager
 import com.kestrel.app.settings.AppSettingsStore
 import com.kestrel.app.tools.BuiltInTools
+import com.kestrel.app.tools.DeviceTools
 import com.kestrel.app.tools.ToolRegistry
 import com.kestrel.app.plugin.PluginManager
 import com.kestrel.app.workspace.WorkspaceStore
@@ -46,6 +47,8 @@ import kotlinx.coroutines.CancellationException
 import java.time.ZonedDateTime
 import java.util.TimeZone
 import com.kestrel.app.provider.ProviderSettingsStore
+import com.kestrel.app.automation.AutomationTools
+import com.kestrel.app.mcp.McpServerRegistry
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
@@ -101,6 +104,7 @@ fun KestrelApp() {
                     R.string.skills to "skills",
                     R.string.commands to "commands",
                     R.string.plugins to "plugins",
+                    R.string.mcp to "mcp",
                     R.string.schedules to "schedules",
                     R.string.diagnostics to "diagnostics",
                     R.string.settings to "settings"
@@ -133,6 +137,7 @@ fun KestrelApp() {
             composable("skills") { SkillsCommandsScreen("skills", onBack = { nav.popBackStack() }) }
             composable("commands") { SkillsCommandsScreen("commands", onBack = { nav.popBackStack() }) }
             composable("plugins") { PluginsScreen(onBack = { nav.popBackStack() }) }
+            composable("mcp") { McpScreen(onBack = { nav.popBackStack() }) }
             composable("schedules") { SchedulesScreen(onBack = { nav.popBackStack() }) }
             composable("hooks") { HooksScreen(onBack = { nav.popBackStack() }) }
             composable("diagnostics") { DiagnosticsScreen(onBack = { nav.popBackStack() }) }
@@ -235,6 +240,8 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 val provider = FallbackModelProvider(providerCandidates)
                 val application = context.applicationContext as com.kestrel.app.KestrelApplication
                 val registry = ToolRegistry().also { BuiltInTools(it) }
+                DeviceTools(context).register(registry)
+                AutomationTools().register(registry)
                 WorkspaceFileTools(context, activeWorkspace, application.database.checkpoints()).register(registry)
                 val skillCommands = SkillCommandRepository(
                     context,
@@ -249,6 +256,14 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 val memoryIndex = memoryTools.index()
                 val pluginManager = PluginManager(context, application.database.notes())
                 val loadedPlugins = pluginManager.registerEnabled(registry)
+                val mcpRegistry = McpServerRegistry(context)
+                val mcpIssues = mcpRegistry.registerTools(registry)
+                mcpIssues.forEach { issue ->
+                    sent = sent + ChatMessage(
+                        MessageRole.SYSTEM,
+                        "MCP server '" + issue.serverName + "' could not load tools: " + issue.message
+                    )
+                }
                 val instructionLoad = WorkspaceInstructionLoader(context, activeWorkspace).load(prompt)
                 instructionLoad.warnings.forEach { warning ->
                     sent = sent + ChatMessage(MessageRole.SYSTEM, warning)
@@ -270,7 +285,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                     skills = availableSkills.map { "${it.name}: ${it.description}" },
                     commands = availableCommands.map { "/${it.name}: ${it.description} ${it.argumentHint}" },
                     plugins = loadedPlugins.map { "${it.name} v${it.version}: ${it.tools.joinToString { tool -> tool.name }}" },
-                    mcp = emptyList(),
+                    mcp = mcpRegistry.all().filter { it.enabled }.map { it.name + ": " + it.url },
                     memory = memoryIndex,
                     instructions = instructionLoad.instructions
                 )
