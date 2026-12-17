@@ -37,7 +37,6 @@ import kotlinx.coroutines.CancellationException
 import java.time.ZonedDateTime
 import java.util.TimeZone
 import com.kestrel.app.provider.ProviderSettingsStore
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
@@ -154,6 +153,7 @@ private data class PendingToolApproval(
     val result: CompletableDeferred<Boolean>
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     var message by remember { mutableStateOf("") }
