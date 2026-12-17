@@ -1,0 +1,19 @@
+pluginManagement {
+    repositories {
+        google()
+        // Alternate canonical Maven Central hostname avoids transient repo.maven.apache.org download failures.
+        maven { url = uri("https://repo1.maven.org/maven2") }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        maven { url = uri("https://repo1.maven.org/maven2") }
+        mavenCentral()
+    }
+}
+rootProject.name = "Kestrel"
+include(":app")
