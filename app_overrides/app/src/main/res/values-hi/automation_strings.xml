@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="automation_title">ऐप ऑटोमेशन</string>
+    <string name="automation_enabled">Kestrel को Android Accessibility इस्तेमाल करने दें</string>
+    <string name="automation_help">यह स्विच और Android Accessibility दोनों चालू होने चाहिए। हर कार्रवाई के लिए अनुमति आवश्यक है।</string>
+    <string name="automation_open_settings">Android Accessibility सेटिंग खोलें</string>
+    <string name="automation_status_enabled">Kestrel ऑटोमेशन चालू है। Android Accessibility सेटिंग में भी Kestrel चालू करें।</string>
+    <string name="automation_status_disabled">Kestrel ऑटोमेशन बंद है।</string>
+    <string name="accessibility_service_description">Kestrel को दिखाई देने वाली स्क्रीन पढ़ने और उपयोगकर्ता द्वारा स्वीकृत Accessibility कार्रवाइयाँ करने देता है।</string>
+</resources>
