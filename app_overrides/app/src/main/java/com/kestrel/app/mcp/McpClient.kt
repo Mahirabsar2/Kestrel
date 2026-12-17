@@ -70,7 +70,7 @@ class McpClient(
         repeat(maxPages.coerceIn(1, 100)) {
             val params = buildJsonObject { if (cursor != null) put("cursor", cursor!!) }
             val result = request(config, "tools/list", params)
-            (result["tools"] as? JsonArray)?.let { all += it }
+            (result["tools"] as? JsonArray)?.let { all.addAll(it) }
             cursor = result["nextCursor"]?.jsonPrimitive?.contentOrNull
             if (cursor.isNullOrBlank()) return JsonArray(all)
         }
