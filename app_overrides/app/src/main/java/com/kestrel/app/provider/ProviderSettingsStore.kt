@@ -81,6 +81,12 @@ class ProviderSettingsStore(context: Context) {
 
     fun apiKey(provider: SavedProvider): String? = secrets.get(secretKey(provider.id))
 
+    /** Active provider first, followed by other saved providers in their stored order. */
+    fun fallbackChain(): List<SavedProvider> {
+        val current = active() ?: return emptyList()
+        return listOf(current) + all().filter { it.id != current.id }
+    }
+
     fun profile(saved: SavedProvider): CapabilityProfile {
         val key = profileKey(saved.id, saved.model)
         val data = prefs.getString(key, null) ?: return CapabilityProfile()
