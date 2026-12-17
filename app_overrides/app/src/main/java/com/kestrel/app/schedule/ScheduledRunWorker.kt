@@ -147,7 +147,7 @@ class ScheduledRunWorker(context: Context, params: WorkerParameters) : Coroutine
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(applicationContext, channelId)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body.take(180))
             .setStyle(NotificationCompat.BigTextStyle().bigText(body.take(3000)))
