@@ -30,6 +30,8 @@ import com.kestrel.app.agent.SystemPromptBuilder
 import com.kestrel.app.security.PermissionManager
 import com.kestrel.app.tools.BuiltInTools
 import com.kestrel.app.tools.ToolRegistry
+import com.kestrel.app.plugin.PluginManager
+import com.kestrel.app.mcp.McpServerRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import java.time.ZonedDateTime
@@ -129,9 +131,7 @@ fun KestrelApp() {
             composable("plugins") {
                 SimpleScreen(stringResource(R.string.plugins), onBack = { nav.popBackStack() })
             }
-            composable("mcp") {
-                SimpleScreen(stringResource(R.string.mcp), onBack = { nav.popBackStack() })
-            }
+            composable("mcp") { McpScreen(onBack = { nav.popBackStack() }) }
             composable("schedules") {
                 SimpleScreen(stringResource(R.string.schedules), onBack = { nav.popBackStack() })
             }
@@ -204,6 +204,12 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 }
 
                 val provider = store.provider(providerConfig)
+                val application = context.applicationContext as com.kestrel.app.KestrelApplication
+                val pluginManager = PluginManager(context, application.database.notes())
+                val loadedPlugins = pluginManager.registerEnabled(registry)
+                val mcpRegistry = McpServerRegistry(context)
+                val mcpIssues = mcpRegistry.registerTools(registry)
+                val enabledMcpServers = mcpRegistry.all().filter { it.enabled }
                 val now = ZonedDateTime.now()
                 val systemPrompt = SystemPromptBuilder.build(
                     PromptContext(
@@ -220,8 +226,11 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                     tools = registry.list(),
                     skills = emptyList(),
                     commands = emptyList(),
-                    plugins = listOf("Notes (local notes plugin)"),
-                    mcp = emptyList(),
+                    plugins = loadedPlugins.map { "${it.name} v${it.version}: ${it.tools.joinToString { tool -> tool.name }}" },
+                    mcp = enabledMcpServers.map { server ->
+                        val issue = mcpIssues.firstOrNull { it.serverName == server.name }
+                        if (issue == null) "${server.name} (${server.url})" else "${server.name}: unavailable - ${issue.message}"
+                    },
                     memory = "",
                     instructions = ""
                 )
