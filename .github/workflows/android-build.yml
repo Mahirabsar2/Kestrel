@@ -49,6 +49,13 @@ jobs:
           tar -xzf "$RUNNER_TEMP/KestrelProject.tar.gz" -C "$GITHUB_WORKSPACE"
           # Apply reviewed source overrides after expanding the compressed project bundle.
           cp -a app_overrides/. "$GITHUB_WORKSPACE/"
+          # The distributable build keeps integrations local/provider-only; remove external-service and cross-app automation surfaces.
+          rm -f \
+            app/src/main/java/com/kestrel/app/mcp/McpClient.kt \
+            app/src/main/java/com/kestrel/app/mcp/McpServerRegistry.kt \
+            app/src/main/java/com/kestrel/app/ui/McpScreen.kt \
+            app/src/main/java/com/kestrel/app/automation/KestrelAccessibilityService.kt \
+            app/src/main/res/xml/accessibility_service_config.xml
           # Patch two Kotlin compile issues in the packed source snapshot.
           python3 - <<'PY'
           from pathlib import Path
