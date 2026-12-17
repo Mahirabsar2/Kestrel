@@ -125,9 +125,7 @@ fun KestrelApp() {
                 SimpleScreen(stringResource(R.string.settings), onBack = { nav.popBackStack() })
             }
             composable("files") { WorkspaceFilesScreen(onBack = { nav.popBackStack() }) }
-            composable("memory") {
-                SimpleScreen(stringResource(R.string.memory), onBack = { nav.popBackStack() })
-            }
+            composable("memory") { MemoryScreen(onBack = { nav.popBackStack() }) }
             composable("skills") { SkillsCommandsScreen("skills", onBack = { nav.popBackStack() }) }
             composable("commands") { SkillsCommandsScreen("commands", onBack = { nav.popBackStack() }) }
             composable("plugins") { PluginsScreen(onBack = { nav.popBackStack() }) }
