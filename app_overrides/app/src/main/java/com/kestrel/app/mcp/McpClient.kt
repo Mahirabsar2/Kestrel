@@ -209,8 +209,8 @@ class McpClient(
     private fun ensureConfigured(config: McpServerConfig) {
         require(config.enabled) { "This MCP server is disabled in Kestrel settings." }
         require(config.name.isNotBlank()) { "Enter a name for this MCP server." }
-        require(config.url.startsWith("https://", true) || isLocalHttp(config.url)) {
-            "Use HTTPS for MCP servers. HTTP is allowed only for a trusted local endpoint."
+        require(config.url.startsWith("https://", true) || (config.allowInsecureLocal && isLocalHttp(config.url))) {
+            "Use HTTPS for MCP servers. To use HTTP on a trusted local endpoint, enable the explicit local HTTP option."
         }
     }
 
