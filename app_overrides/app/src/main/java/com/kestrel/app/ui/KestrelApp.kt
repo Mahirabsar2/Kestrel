@@ -39,6 +39,8 @@ import com.kestrel.app.workspace.WorkspaceFileTools
 import com.kestrel.app.workspace.WorkspaceInstructionLoader
 import com.kestrel.app.workspace.SkillCommandRepository
 import com.kestrel.app.memory.MemoryTools
+import com.kestrel.app.provider.FallbackModelProvider
+import com.kestrel.app.provider.ProviderCandidate
 import com.kestrel.app.hooks.HookEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
@@ -223,7 +225,17 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                     return@launch
                 }
 
-                val provider = store.provider(providerConfig)
+                val primaryProvider = store.provider(providerConfig)
+                val providerCandidates = store.fallbackChain().mapNotNull { saved ->
+                    if (saved.id == providerConfig.id) {
+                        ProviderCandidate(saved.name, saved.model, primaryProvider)
+                    } else {
+                        runCatching {
+                            ProviderCandidate(saved.name, saved.model, store.provider(saved))
+                        }.getOrNull()
+                    }
+                }
+                val provider = FallbackModelProvider(providerCandidates)
                 val application = context.applicationContext as com.kestrel.app.KestrelApplication
                 val registry = ToolRegistry().also { BuiltInTools(it) }
                 WorkspaceFileTools(context, activeWorkspace, application.database.checkpoints()).register(registry)
