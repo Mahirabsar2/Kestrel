@@ -132,13 +132,7 @@ fun KestrelApp() {
             composable("mcp") { McpScreen(onBack = { nav.popBackStack() }) }
             composable("schedules") { SchedulesScreen(onBack = { nav.popBackStack() }) }
             composable("hooks") { HooksScreen(onBack = { nav.popBackStack() }) }
-            composable("diagnostics") {
-                SimpleScreen(
-                    stringResource(R.string.diagnostics),
-                    onBack = { nav.popBackStack() },
-                    detail = stringResource(R.string.workspace_health)
-                )
-            }
+            composable("diagnostics") { DiagnosticsScreen(onBack = { nav.popBackStack() }) }
         }
     }
 }
