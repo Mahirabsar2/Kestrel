@@ -128,15 +128,9 @@ fun KestrelApp() {
             composable("memory") {
                 SimpleScreen(stringResource(R.string.memory), onBack = { nav.popBackStack() })
             }
-            composable("skills") {
-                SimpleScreen(stringResource(R.string.skills), onBack = { nav.popBackStack() })
-            }
-            composable("commands") {
-                SimpleScreen(stringResource(R.string.commands), onBack = { nav.popBackStack() })
-            }
-            composable("plugins") {
-                SimpleScreen(stringResource(R.string.plugins), onBack = { nav.popBackStack() })
-            }
+            composable("skills") { SkillsCommandsScreen("skills", onBack = { nav.popBackStack() }) }
+            composable("commands") { SkillsCommandsScreen("commands", onBack = { nav.popBackStack() }) }
+            composable("plugins") { PluginsScreen(onBack = { nav.popBackStack() }) }
             composable("mcp") { McpScreen(onBack = { nav.popBackStack() }) }
             composable("schedules") { SchedulesScreen(onBack = { nav.popBackStack() }) }
             composable("hooks") { HooksScreen(onBack = { nav.popBackStack() }) }
