@@ -31,9 +31,8 @@ class ScheduleManager(private val context: Context) {
         }
         val now = ZonedDateTime.now()
         var next = now.withHour(localTime.hour).withMinute(localTime.minute).withSecond(0).withNano(0)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        if (cadence == "weekly") {
-            while (next.isBefore(now.plusDays(1))) next = next.plusWeeks(1)
+        if (!next.isAfter(now)) {
+            next = if (cadence == "weekly") next.plusWeeks(1) else next.plusDays(1)
         }
         val provider = providerStore.active()
         val workspace = workspaceStore.current()
