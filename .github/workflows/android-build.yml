@@ -78,13 +78,13 @@ jobs:
               ]
           elif not any("val turnsJson = buildJsonArray" in line for line in lines):
               raise SystemExit("Anthropic JSON payload patch did not match expected source")
-          p.write_text("\\n".join(lines) + "\\n")
+          p.write_text("\n".join(lines) + "\n")
           p = Path("app/src/main/java/com/kestrel/app/ui/KestrelApp.kt")
           lines = p.read_text().splitlines()
           if not any("import androidx.compose.foundation.isSystemInDarkTheme" in line for line in lines):
               lines.insert(1, "")
               lines.insert(2, "import androidx.compose.foundation.isSystemInDarkTheme")
-          p.write_text("\\n".join(lines) + "\\n")
+          p.write_text("\n".join(lines) + "\n")
           PY
           # Keep SDK 34 compatibility for the requested Android target baseline.
           sed -i 's/work = "2.10.0"/work = "2.9.1"/' gradle/libs.versions.toml
