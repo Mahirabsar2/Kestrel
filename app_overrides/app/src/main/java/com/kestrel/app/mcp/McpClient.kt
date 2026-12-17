@@ -11,6 +11,7 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLHandshakeException
 
@@ -43,6 +44,7 @@ class McpClient(
     private val callTimeoutSeconds: Long = 120
 ) {
     private val ids = AtomicLong(1)
+    private val sessions = ConcurrentHashMap<String, String>()
     private val client = OkHttpClient.Builder()
         .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
         .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
@@ -118,11 +120,14 @@ class McpClient(
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json, text/event-stream")
                 .header("User-Agent", "Kestrel/0.1.0 (Android)")
+                .header("MCP-Protocol-Version", "2024-11-05")
                 .post(requestJson.toRequestBody(mediaType))
+            sessions[config.url]?.let { builder.header("Mcp-Session-Id", it) }
             config.authHeader?.takeIf { it.isNotBlank() }?.let {
                 builder.header(config.authHeaderName, it)
             }
             client.newCall(builder.build()).execute().use { response ->
+                response.header("Mcp-Session-Id")?.takeIf { it.isNotBlank() }?.let { sessions[config.url] = it }
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     val detail = when (response.code) {
@@ -192,7 +197,9 @@ class McpClient(
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json, text/event-stream")
                 .header("User-Agent", "Kestrel/0.1.0 (Android)")
+                .header("MCP-Protocol-Version", "2024-11-05")
                 .post(requestJson.toRequestBody(mediaType))
+            sessions[config.url]?.let { builder.header("Mcp-Session-Id", it) }
             config.authHeader?.takeIf { it.isNotBlank() }?.let { builder.header(config.authHeaderName, it) }
             client.newCall(builder.build()).execute().use { response ->
                 if (!response.isSuccessful && response.code != 202) {
@@ -209,14 +216,25 @@ class McpClient(
     private fun ensureConfigured(config: McpServerConfig) {
         require(config.enabled) { "This MCP server is disabled in Kestrel settings." }
         require(config.name.isNotBlank()) { "Enter a name for this MCP server." }
-        require(config.url.startsWith("https://", true) || (config.allowInsecureLocal && isLocalHttp(config.url))) {
+        val uri = runCatching { java.net.URI(config.url) }.getOrNull()
+        val host = uri?.host?.lowercase()
+        val secure = uri?.scheme.equals("https", ignoreCase = true) && !host.isNullOrBlank()
+        require(secure || (config.allowInsecureLocal && isLocalHttp(uri))) {
             "Use HTTPS for MCP servers. To use HTTP on a trusted local endpoint, enable the explicit local HTTP option."
         }
     }
 
-    private fun isLocalHttp(url: String): Boolean =
-        url.startsWith("http://localhost", true) ||
-            url.startsWith("http://127.0.0.1", true) ||
-            url.startsWith("http://10.", true) ||
-            url.startsWith("http://192.168.", true)
+    private fun isLocalHttp(uri: java.net.URI?): Boolean {
+        if (uri == null || !uri.scheme.equals("http", ignoreCase = true) || uri.userInfo != null) return false
+        val host = uri.host?.lowercase() ?: return false
+        if (host == "localhost") return true
+        val octets = host.split('.')
+        if (octets.size != 4 || octets.any { it.isEmpty() || it.length > 3 || it.any { c -> !c.isDigit() } }) return false
+        val ip = octets.map { it.toIntOrNull()?.takeIf { n -> n in 0..255 } ?: return false }
+        return ip[0] == 10 ||
+            (ip[0] == 192 && ip[1] == 168) ||
+            (ip[0] == 172 && ip[1] in 16..31) ||
+            ip[0] == 127
+    }
+
 }
