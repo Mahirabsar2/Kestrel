@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.kestrel.app.KestrelApplication
 import com.kestrel.app.R
+import com.kestrel.app.model.ModelInfo
 import com.kestrel.app.provider.*
 import kotlinx.coroutines.launch
 
