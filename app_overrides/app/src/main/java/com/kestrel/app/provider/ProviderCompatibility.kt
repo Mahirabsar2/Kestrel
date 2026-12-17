@@ -45,7 +45,9 @@ object ProviderCompatibility {
 
     /** Removes provider-specific hidden thinking markup from the visible assistant text. */
     fun stripThinkBlocks(value: String): String =
-        value.replace(Regex("(?is)<think>.*?</think>"), "").trim()
+        value.replace(Regex("(?is)<think>.*?</think>"), "")
+            .replace(Regex("[ \\t]{2,}"), " ")
+            .trim()
 
     fun errorMessage(body: String): String {
         val trimmed = body.trim()
