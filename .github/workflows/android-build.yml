@@ -58,6 +58,20 @@ jobs:
                   raise SystemExit("Permission policy patch did not match expected AUTO_READ rule")
               source = source.replace(needle, needle + "\n        " + plan_rule, 1)
               p.write_text(source)
+          p = Path("app/src/main/java/com/kestrel/app/schedule/ScheduledRunWorker.kt")
+          source = p.read_text()
+          old = "        runCatching { NotificationManagerCompat.from(applicationContext).notify(title.hashCode(), notification) }"
+          new = """        if (android.os.Build.VERSION.SDK_INT < 33 ||
+                  androidx.core.content.ContextCompat.checkSelfPermission(
+                      applicationContext,
+                      android.Manifest.permission.POST_NOTIFICATIONS
+                  ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+              ) {
+                  runCatching { NotificationManagerCompat.from(applicationContext).notify(title.hashCode(), notification) }
+              }"""
+          if old not in source:
+              raise SystemExit("Scheduled notification permission patch did not match expected code")
+          p.write_text(source.replace(old, new, 1))
           PY
           sed -i 's/work = "2.10.0"/work = "2.9.1"/' gradle/libs.versions.toml
           find app/src/main/res -path '*/values*/strings.xml' -exec sed -i 's/name="continue"/name="continue_action"/g; s/name="import"/name="import_action"/g' {} +
@@ -67,7 +81,6 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
       - name: Lint
-        continue-on-error: true
         run: ./gradlew lintDebug
       - name: Upload lint report
         if: always()
