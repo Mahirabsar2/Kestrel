@@ -140,7 +140,7 @@ data class TextProtocolParseResult(val text: String, val calls: List<TextProtoco
 /** Fallback tool protocol for providers whose native function calling is unavailable. */
 object TextToolProtocolParser {
     private val block = Regex(
-        """<kestrel_tool\\s+name\\s*=\\s*["']([^"']+)["']\\s*>(.*?)</kestrel_tool>""",
+        """<kestrel_tool\s+name\s*=\s*["']([^"']+)["']\s*>(.*?)</kestrel_tool>""",
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     )
 
