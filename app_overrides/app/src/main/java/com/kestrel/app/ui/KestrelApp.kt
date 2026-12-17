@@ -36,6 +36,7 @@ import com.kestrel.app.mcp.McpServerRegistry
 import com.kestrel.app.workspace.WorkspaceStore
 import com.kestrel.app.workspace.WorkspaceFileTools
 import com.kestrel.app.workspace.WorkspaceInstructionLoader
+import com.kestrel.app.memory.MemoryTools
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import java.time.ZonedDateTime
@@ -222,6 +223,9 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 val registry = ToolRegistry().also { BuiltInTools(it) }
                 WorkspaceFileTools(context, activeWorkspace).register(registry)
                 val application = context.applicationContext as com.kestrel.app.KestrelApplication
+                val memoryTools = MemoryTools(application.database.memories())
+                memoryTools.register(registry)
+                val memoryIndex = memoryTools.index()
                 val pluginManager = PluginManager(context, application.database.notes())
                 val loadedPlugins = pluginManager.registerEnabled(registry)
                 val mcpRegistry = McpServerRegistry(context)
@@ -252,7 +256,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                         val issue = mcpIssues.firstOrNull { it.serverName == server.name }
                         if (issue == null) "${server.name} (${server.url})" else "${server.name}: unavailable - ${issue.message}"
                     },
-                    memory = "",
+                    memory = memoryIndex,
                     instructions = instructionLoad.instructions
                 )
                 val agentMessages = listOf(ChatMessage(MessageRole.SYSTEM, systemPrompt)) + history
