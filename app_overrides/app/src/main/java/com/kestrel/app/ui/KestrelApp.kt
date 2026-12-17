@@ -541,11 +541,13 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
-                        permissionManager.alwaysAllow(approval.name)
-                        appSettings.addAlwaysAllowed(approval.name)
-                        approval.result.complete(true)
-                    }) { Text("Always allow this tool") }
+                    if (approval.risk != RiskLevel.EXTERNAL && approval.risk != RiskLevel.DANGEROUS) {
+                        TextButton(onClick = {
+                            permissionManager.alwaysAllow(approval.name)
+                            appSettings.addAlwaysAllowed(approval.name)
+                            approval.result.complete(true)
+                        }) { Text("Always allow this tool") }
+                    }
                     TextButton(onClick = { approval.result.complete(false) }) { Text("Deny") }
                 }
             }
