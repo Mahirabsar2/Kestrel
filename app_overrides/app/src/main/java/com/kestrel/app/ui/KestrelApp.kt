@@ -18,6 +18,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.kestrel.app.R
+import com.kestrel.app.model.ChatMessage
+import com.kestrel.app.model.ChatRequest
+import com.kestrel.app.model.MessageRole
+import com.kestrel.app.provider.ProviderSettingsStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 
 private val Indigo = Color(0xFF565FCF)
 
@@ -130,9 +138,77 @@ fun KestrelApp() {
 private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     var message by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { ProviderSettingsStore(context) }
+    val scope = rememberCoroutineScope()
+    var activeProvider by remember { mutableStateOf(store.active()) }
     var workspace by remember { mutableStateOf(context.getString(R.string.workspace_empty)) }
-    var model by remember { mutableStateOf(context.getString(R.string.provider_unconfigured)) }
-    var sent by remember { mutableStateOf(listOf<Pair<Boolean, String>>()) }
+    var model by remember { mutableStateOf(activeProvider?.model ?: context.getString(R.string.provider_unconfigured)) }
+    var sent by remember { mutableStateOf(listOf<ChatMessage>()) }
+    var sending by remember { mutableStateOf(false) }
+    var currentJob by remember { mutableStateOf<Job?>(null) }
+    var attachmentUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var attachmentName by remember { mutableStateOf<String?>(null) }
+
+    val attachmentPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        attachmentUri = uri
+        attachmentName = uri?.lastPathSegment
+    }
+
+    fun submit(text: String) {
+        val prompt = text.trim()
+        if (prompt.isEmpty() || sending) return
+        val userMessage = ChatMessage(MessageRole.USER, prompt)
+        val history = sent + userMessage
+        sent = history
+        message = ""
+        val providerConfig = store.active()
+        activeProvider = providerConfig
+        model = providerConfig?.model ?: context.getString(R.string.provider_unconfigured)
+
+        currentJob = scope.launch {
+            sending = true
+            try {
+                if (providerConfig == null) {
+                    sent = sent + ChatMessage(
+                        MessageRole.ASSISTANT,
+                        "No model provider is active. Open Providers, add a custom endpoint, and select its model."
+                    )
+                    return@launch
+                }
+                val provider = store.provider(providerConfig)
+                val responseText = StringBuilder()
+                val returnedToolCalls = mutableListOf<com.kestrel.app.model.ToolCall>()
+                provider.stream(ChatRequest(providerConfig.model, history)).collect { chunk ->
+                    if (chunk.text.isNotEmpty()) responseText.append(chunk.text)
+                    if (chunk.toolCalls.isNotEmpty()) returnedToolCalls += chunk.toolCalls
+                }
+                val answer = if (returnedToolCalls.isNotEmpty()) {
+                    "This model returned a tool call, but its tool capability has not been enabled by a successful provider probe. Open Providers to run diagnosis."
+                } else responseText.toString().ifBlank { "The provider returned an empty response. Try again or check its model and endpoint." }
+                sent = sent + ChatMessage(MessageRole.ASSISTANT, answer)
+            } catch (cancelled: CancellationException) {
+                sent = sent + ChatMessage(MessageRole.ASSISTANT, context.getString(R.string.stopped))
+                throw cancelled
+            } catch (error: Exception) {
+                val suggestion = (error as? com.kestrel.app.provider.ProviderError)?.suggestion
+                val explanation = error.message ?: "The provider request failed. Check the provider URL, key, model, and network."
+                sent = sent + ChatMessage(
+                    MessageRole.ASSISTANT,
+                    if (suggestion.isNullOrBlank()) explanation else "$explanation\n\nSuggested fix: $suggestion"
+                )
+            } finally {
+                sending = false
+                currentJob = null
+            }
+        }
+    }
+
+    LaunchedEffect(activeProvider?.id) {
+        model = activeProvider?.model ?: context.getString(R.string.provider_unconfigured)
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -152,34 +228,34 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
         },
         bottomBar = {
             Surface(shadowElevation = 4.dp, tonalElevation = 3.dp) {
-                Row(
-                    Modifier.fillMaxWidth().padding(10.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    IconButton(onClick = {}) {
-                        Icon(Icons.Default.AttachFile, contentDescription = stringResource(R.string.attach))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    attachmentName?.let {
+                        Text("Attached: $it", style = MaterialTheme.typography.labelSmall)
                     }
-                    OutlinedTextField(
-                        value = message,
-                        onValueChange = { message = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text(stringResource(R.string.message_hint)) },
-                        maxLines = 5,
-                        shape = RoundedCornerShape(24.dp)
-                    )
-                    IconButton(
-                        onClick = {
-                            if (message.isNotBlank()) {
-                                sent = sent + (true to message)
-                                message = ""
-                            }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        IconButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) {
+                            Icon(Icons.Default.AttachFile, contentDescription = stringResource(R.string.attach))
                         }
-                    ) {
-                        Icon(
-                            Icons.Default.Send,
-                            contentDescription = stringResource(R.string.send),
-                            tint = MaterialTheme.colorScheme.primary
+                        OutlinedTextField(
+                            value = message,
+                            onValueChange = { message = it },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text(stringResource(R.string.message_hint)) },
+                            maxLines = 5,
+                            shape = RoundedCornerShape(24.dp)
                         )
+                        IconButton(
+                            onClick = {
+                                if (sending) currentJob?.cancel()
+                                else submit(message)
+                            }
+                        ) {
+                            Icon(
+                                if (sending) Icons.Default.Stop else Icons.Default.Send,
+                                contentDescription = stringResource(if (sending) R.string.stop else R.string.send),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
@@ -214,7 +290,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                     R.string.suggestion_4
                 ).forEach { id ->
                     SuggestionChip(
-                        onClick = { sent = sent + (true to context.getString(id)) },
+                        onClick = { submit(context.getString(id)) },
                         label = { Text(stringResource(id)) },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
                     )
@@ -227,15 +303,18 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                     contentPadding = PaddingValues(vertical = 12.dp)
                 ) {
                     items(sent) { item ->
-                        if (item.first) {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        when (item.role) {
+                            MessageRole.USER -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                     shape = RoundedCornerShape(20.dp)
-                                ) {
-                                    Text(item.second, Modifier.padding(14.dp))
-                                }
+                                ) { Text(item.content, Modifier.padding(14.dp)) }
                             }
+                            MessageRole.ASSISTANT -> Text(item.content, Modifier.fillMaxWidth())
+                            MessageRole.TOOL -> Card(Modifier.fillMaxWidth()) {
+                                Text(item.content, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                            }
+                            MessageRole.SYSTEM -> Text(item.content, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
