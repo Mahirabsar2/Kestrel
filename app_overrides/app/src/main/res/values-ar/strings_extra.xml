@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language">اللغة</string>
+    <string name="language_system">لغة النظام</string>
+    <string name="language_english">الإنجليزية</string>
+    <string name="language_bangla">البنغالية</string>
+    <string name="language_arabic">العربية</string>
+    <string name="language_hindi">الهندية</string>
+    <string name="language_updated">تم تحديث اللغة.</string>
+    <string name="onboarding_skip">تخطي</string>
+    <string name="onboarding_next">التالي</string>
+    <string name="onboarding_finish">ابدأ</string>
+    <string name="onboarding_language_title">اختر لغتك</string>
+    <string name="onboarding_provider_title">اتصل بمزوّد مخصص</string>
+    <string name="onboarding_workspace_title">اختر مساحة عمل</string>
+    <string name="onboarding_permission_title">اختر وضع الأذونات</string>
+    <string name="onboarding_provider_hint">يمكنك إضافة أو اختبار نقطة نهاية متوافقة مع OpenAI أو Anthropic الآن أو لاحقًا من صفحة المزوّدين.</string>
+    <string name="onboarding_workspace_hint">افتح مجلدًا موجودًا أو احتفظ بمساحة العمل داخل Kestrel.</string>
+    <string name="onboarding_permission_hint">يمكنك تغيير ذلك لاحقًا من الإعدادات. تتطلب الإجراءات الخارجية والخطيرة موافقة دائمًا.</string>
+</resources>
