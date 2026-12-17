@@ -47,8 +47,6 @@ class CapabilityProbeRunner(
             return ProbeReport(providerId, model, profile.copy(probedAt = System.currentTimeMillis()), checks,
                 ProviderFallbackLadder.choose(profile))
         }
-        /*
-        }
 
         val systemSentinel = "KESTREL_SYSTEM_PROBE_${(startTime % 100000).toString()}"
         val systemPassed = runCatching {
