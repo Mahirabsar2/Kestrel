@@ -14,7 +14,8 @@ class AgentLoop(
     private val registry: ToolRegistry,
     private val permission: suspend (String, RiskLevel, String) -> Boolean,
     private val maxIterations: Int = 25,
-    private val afterTool: suspend (String, String, String) -> Unit = { _, _, _ -> }
+    private val afterTool: suspend (String, String, String) -> Unit = { _, _, _ -> },
+    private val onStreamChunk: suspend (String) -> Unit = { }
 ) {
     fun run(
         messages: List<ChatMessage>,
@@ -23,14 +24,26 @@ class AgentLoop(
     ): Flow<ChatMessage> = flow {
         val transcript = messages.toMutableList()
         repeat(maxIterations.coerceIn(1, 25)) {
-            val response = provider.complete(ChatRequest(model, transcript, registry.list()))
-            transcript += response.message
-            if (response.message.content.isNotBlank() || response.message.toolCalls.isEmpty()) {
-                emit(response.message)
+            val assistantText = StringBuilder()
+            val streamedCalls = mutableListOf<ToolCall>()
+            provider.stream(
+                ChatRequest(model, transcript, registry.list(), stream = true)
+            ).collect { chunk ->
+                if (chunk.text.isNotEmpty()) {
+                    assistantText.append(chunk.text)
+                    onStreamChunk(chunk.text)
+                }
+                if (chunk.toolCalls.isNotEmpty()) streamedCalls += chunk.toolCalls
             }
-            if (response.message.toolCalls.isEmpty()) return@flow
+            val uniqueCalls = streamedCalls.distinctBy { it.id }
+            val assistantMessage = ChatMessage(MessageRole.ASSISTANT, assistantText.toString(), uniqueCalls)
+            transcript += assistantMessage
+            if (assistantMessage.content.isNotBlank() || assistantMessage.toolCalls.isEmpty()) {
+                emit(assistantMessage)
+            }
+            if (assistantMessage.toolCalls.isEmpty()) return@flow
 
-            for (call in response.message.toolCalls) {
+            for (call in assistantMessage.toolCalls) {
                 if (call.name == "__kestrel_parse_error") {
                     val error = runCatching {
                         Json.parseToJsonElement(call.arguments).jsonObject["error"]?.jsonPrimitive?.content
