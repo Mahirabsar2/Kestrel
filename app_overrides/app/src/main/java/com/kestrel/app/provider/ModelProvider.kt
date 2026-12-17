@@ -114,6 +114,37 @@ private suspend fun <T> retryProviderRequest(block: suspend () -> T): T {
     throw last ?: ProviderError.InvalidResponse()
 }
 
+
+private fun toolProtocolInstructions(tools: List<ToolDefinition>): String {
+    if (tools.isEmpty()) return ""
+    val definitions = tools.joinToString("\n") { tool ->
+        "- ${tool.name} [${tool.risk}]: ${tool.description}\n  JSON schema: ${tool.parametersJson}"
+    }
+    return """
+TEXT TOOL PROTOCOL
+Native tool calling is unavailable for this model. To call a tool, return one block per call exactly as:
+<kestrel_tool name="TOOL_NAME">{"arg":"value"}</kestrel_tool>
+Use valid JSON with double quotes. Put nothing else inside the block. You may write normal text before or after blocks. After the blocks, stop and wait for results.
+Available tools:
+$definitions
+    """.trimIndent()
+}
+
+private fun decodeTextProtocol(message: ChatMessage): ChatMessage {
+    val parsed = TextToolProtocolParser.parse(message.content)
+    val calls = parsed.calls.map { item ->
+        ToolCall("kestrel_${java.util.UUID.randomUUID()}", item.name, item.arguments.toString())
+    }.toMutableList()
+    parsed.errors.forEach { error ->
+        calls += ToolCall(
+            "kestrel_${java.util.UUID.randomUUID()}",
+            "__kestrel_parse_error",
+            buildJsonObject { put("error", error) }.toString()
+        )
+    }
+    return message.copy(content = parsed.text, toolCalls = message.toolCalls + calls)
+}
+
 class OpenAICompatibleProvider(private val config: ProviderConfig) : ModelProvider {
     private val client = OkHttpClient.Builder()
         .connectTimeout(config.connectTimeoutMs, TimeUnit.MILLISECONDS)
@@ -130,7 +161,8 @@ class OpenAICompatibleProvider(private val config: ProviderConfig) : ModelProvid
             .getOrElse { throw ProviderError.InvalidResponse() }
         val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: throw ProviderError.EmptyResponse()
         val message = choice["message"] as? JsonObject ?: throw ProviderError.InvalidResponse()
-        val parsed = ProviderCompatibility.parseAssistantMessage(message)
+        val nativeMessage = ProviderCompatibility.parseAssistantMessage(message)
+        val parsed = if (config.profile.nativeTools) nativeMessage else decodeTextProtocol(nativeMessage)
         val usage = root["usage"] as? JsonObject
         return ChatResponse(
             parsed,
@@ -227,15 +259,21 @@ class OpenAICompatibleProvider(private val config: ProviderConfig) : ModelProvid
     }
 
     private fun requestBody(req: ChatRequest, streaming: Boolean): String {
-        val system = req.messages.filter { it.role == MessageRole.SYSTEM }.joinToString("\n") { it.content }
+        val originalSystem = req.messages.filter { it.role == MessageRole.SYSTEM }.joinToString("\n") { it.content }
+        val protocol = if (!config.profile.nativeTools) toolProtocolInstructions(req.tools) else ""
+        val system = listOf(originalSystem, protocol).filter { it.isNotBlank() }.joinToString("\n\n")
         val outgoing = req.messages.filter { it.role != MessageRole.SYSTEM }.toMutableList()
-        if (system.isNotBlank() && !config.profile.systemRole) {
-            val firstUser = outgoing.indexOfFirst { it.role == MessageRole.USER }
-            if (firstUser >= 0) {
-                val first = outgoing[firstUser]
-                outgoing[firstUser] = first.copy(content = "[System instructions]\n$system\n\n${first.content}")
+        if (system.isNotBlank()) {
+            if (config.profile.systemRole) {
+                outgoing.add(0, ChatMessage(MessageRole.SYSTEM, system))
             } else {
-                outgoing.add(0, ChatMessage(MessageRole.USER, "[System instructions]\n$system"))
+                val firstUser = outgoing.indexOfFirst { it.role == MessageRole.USER }
+                if (firstUser >= 0) {
+                    val first = outgoing[firstUser]
+                    outgoing[firstUser] = first.copy(content = "[System instructions]\n$system\n\n${first.content}")
+                } else {
+                    outgoing.add(0, ChatMessage(MessageRole.USER, "[System instructions]\n$system"))
+                }
             }
         }
         val messages = outgoing.map { m -> buildJsonObject {
@@ -355,9 +393,11 @@ class AnthropicCompatibleProvider(private val config: ProviderConfig) : ModelPro
             }
         }
         if (textParts.isEmpty() && calls.isEmpty()) throw ProviderError.EmptyResponse()
+        val combined = ChatMessage(MessageRole.ASSISTANT, textParts.joinToString("\n"), calls)
+        val parsedMessage = if (config.profile.nativeTools) combined else decodeTextProtocol(combined)
         val usage = obj["usage"] as? JsonObject
         return ChatResponse(
-            ChatMessage(MessageRole.ASSISTANT, textParts.joinToString("\n"), calls),
+            parsedMessage,
             usage?.get("input_tokens")?.jsonPrimitive?.intOrNull ?: 0,
             usage?.get("output_tokens")?.jsonPrimitive?.intOrNull ?: 0
         )
@@ -393,7 +433,9 @@ class AnthropicCompatibleProvider(private val config: ProviderConfig) : ModelPro
     }
 
     private fun requestBody(req: ChatRequest, streaming: Boolean): String {
-        val systemText = req.messages.filter { it.role == MessageRole.SYSTEM }.joinToString("\n") { it.content }
+        val originalSystem = req.messages.filter { it.role == MessageRole.SYSTEM }.joinToString("\n") { it.content }
+        val protocol = if (!config.profile.nativeTools) toolProtocolInstructions(req.tools) else ""
+        val systemText = listOf(originalSystem, protocol).filter { it.isNotBlank() }.joinToString("\n\n")
         val toolIds = req.messages.filter { it.role == MessageRole.ASSISTANT }.flatMap { it.toolCalls }.map { it.id }.toSet()
         val messages = mutableListOf<Pair<String, JsonElement>>()
         req.messages.filter { it.role != MessageRole.SYSTEM }.forEach { message ->
