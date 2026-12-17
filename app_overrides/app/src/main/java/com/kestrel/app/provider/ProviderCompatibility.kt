@@ -70,11 +70,23 @@ object ProviderCompatibility {
             status == 401 -> ProviderError.Unauthorized()
             status == 403 -> ProviderError.Forbidden()
             status == 404 -> ProviderError.NotFound()
-            status == 429 -> ProviderError.RateLimited(retryAfter?.trim()?.toLongOrNull())
+            status == 429 -> ProviderError.RateLimited(parseRetryAfterSeconds(retryAfter))
             status in 500..599 -> ProviderError.ServerError()
             contextError -> ProviderError.ContextTooLong()
             else -> ProviderError.InvalidResponse()
         }
+    }
+
+    private fun parseRetryAfterSeconds(value: String?): Long? {
+        val raw = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        raw.toLongOrNull()?.let { return it.coerceAtLeast(0) }
+        return runCatching {
+            val target = java.time.ZonedDateTime.parse(
+                raw,
+                java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
+            ).toEpochSecond()
+            (target - java.time.Instant.now().epochSecond).coerceAtLeast(0)
+        }.getOrNull()
     }
 }
 
