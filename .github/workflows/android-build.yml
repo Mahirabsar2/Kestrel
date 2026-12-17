@@ -23,9 +23,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source (SHA-1 repositories)
+        id: checkout
+        continue-on-error: true
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+      - name: Download source archive for SHA-256 repositories
+        if: steps.checkout.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Git checkout does not yet support this repository's SHA-256 object format; using GitHub's source archive API."
+          curl --fail --location --location-trusted --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
+            --output "$RUNNER_TEMP/kestrel-source.tar.gz"
+          tar -xzf "$RUNNER_TEMP/kestrel-source.tar.gz" --strip-components=1 -C "$GITHUB_WORKSPACE"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -104,10 +119,24 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout release history
+        id: checkout
+        continue-on-error: true
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
           ref: ${{ github.ref }}
+      - name: Download source archive for SHA-256 repositories
+        if: steps.checkout.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --location --location-trusted --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
+            --output "$RUNNER_TEMP/kestrel-source.tar.gz"
+          tar -xzf "$RUNNER_TEMP/kestrel-source.tar.gz" --strip-components=1 -C "$GITHUB_WORKSPACE"
       - name: Download release artifact
         env:
           GH_TOKEN: ${{ github.token }}
