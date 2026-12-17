@@ -177,6 +177,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     var workspace by remember { mutableStateOf(activeWorkspace.name) }
     var model by remember { mutableStateOf(activeProvider?.model ?: context.getString(R.string.provider_unconfigured)) }
     var sent by remember { mutableStateOf(listOf<ChatMessage>()) }
+    var streamingText by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var currentJob by remember { mutableStateOf<Job?>(null) }
     var attachmentUri by remember { mutableStateOf<android.net.Uri?>(null) }
@@ -211,6 +212,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
         val userMessage = ChatMessage(MessageRole.USER, prompt)
         val history = sent + userMessage
         sent = history
+        streamingText = ""
         message = ""
         val providerConfig = store.active()
         activeProvider = providerConfig
@@ -313,7 +315,8 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                                 "An after-tool hook matched '$toolName' and reported a block. The tool already ran; after-tool hooks cannot roll it back."
                             )
                         }
-                    }
+                    },
+                    onStreamChunk = { chunk -> streamingText += chunk }
                 )
                 agent.run(
                     messages = agentMessages,
@@ -324,6 +327,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                         source = "chat"
                     )
                 ).collect { event ->
+                    if (event.role == MessageRole.ASSISTANT) streamingText = ""
                     sent = sent + event
                 }
             } catch (cancelled: CancellationException) {
@@ -455,6 +459,13 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                             MessageRole.SYSTEM -> Text(item.content, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                }
+                if (sending && streamingText.isNotBlank()) {
+                    Text(
+                        streamingText + " ▍",
+                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }
