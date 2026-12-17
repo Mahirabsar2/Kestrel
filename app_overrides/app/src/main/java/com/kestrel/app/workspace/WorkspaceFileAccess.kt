@@ -88,6 +88,19 @@ class WorkspaceFileAccess(
         writeBytes(safe, bytes)
     }
 
+    fun deleteFile(path: String) {
+        val safe = safeRelativePath(path)
+        val target = resolve(safe)
+            ?: throw IllegalArgumentException("The file '$safe' does not exist.")
+        require(!isDirectory(target)) { "Kestrel only removes files through undo; folders are not deleted." }
+        val deleted = when (target) {
+            is File -> target.delete()
+            is DocumentFile -> target.delete()
+            else -> false
+        }
+        if (!deleted) throw IllegalStateException("Kestrel could not remove '$safe'. Check workspace write permission.")
+    }
+
     fun editFile(path: String, oldText: String, newText: String) {
         require(oldText.isNotEmpty()) { "The exact text to replace cannot be empty." }
         val current = readFile(path)
