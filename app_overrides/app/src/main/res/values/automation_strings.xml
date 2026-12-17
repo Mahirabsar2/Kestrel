@@ -6,5 +6,4 @@
     <string name="automation_open_settings">Open Android Accessibility settings</string>
     <string name="automation_status_enabled">Kestrel automation is enabled. Enable Kestrel in Android Accessibility settings too.</string>
     <string name="automation_status_disabled">Kestrel automation is disabled.</string>
-    <string name="accessibility_service_description">Allows Kestrel to read the visible screen and perform user-approved accessibility actions.</string>
 </resources>
