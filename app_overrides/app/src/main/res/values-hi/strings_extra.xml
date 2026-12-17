@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="language">भाषा</string>
     <string name="language_system">सिस्टम की भाषा</string>
     <string name="language_english">अंग्रेज़ी</string>
     <string name="language_bangla">बांग्ला</string>
