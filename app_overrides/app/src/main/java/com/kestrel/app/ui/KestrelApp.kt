@@ -32,6 +32,8 @@ import com.kestrel.app.tools.BuiltInTools
 import com.kestrel.app.tools.ToolRegistry
 import com.kestrel.app.plugin.PluginManager
 import com.kestrel.app.mcp.McpServerRegistry
+import com.kestrel.app.workspace.WorkspaceStore
+import com.kestrel.app.workspace.WorkspaceFileTools
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import java.time.ZonedDateTime
@@ -111,13 +113,7 @@ fun KestrelApp() {
             composable("settings") {
                 SimpleScreen(stringResource(R.string.settings), onBack = { nav.popBackStack() })
             }
-            composable("files") {
-                SimpleScreen(
-                    stringResource(R.string.workspace_files),
-                    onBack = { nav.popBackStack() },
-                    detail = stringResource(R.string.check_files)
-                )
-            }
+            composable("files") { WorkspaceFilesScreen(onBack = { nav.popBackStack() }) }
             composable("memory") {
                 SimpleScreen(stringResource(R.string.memory), onBack = { nav.popBackStack() })
             }
@@ -159,13 +155,15 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     var message by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
     val store = remember { ProviderSettingsStore(context) }
+    val workspaceStore = remember { WorkspaceStore(context) }
     val scope = rememberCoroutineScope()
     val permissionManager = remember { PermissionManager(PermissionMode.ASK) }
-    val registry = remember {
-        ToolRegistry().also { BuiltInTools(it) }
-    }
+    var activeWorkspace by remember { mutableStateOf(workspaceStore.initialize()) }
+    var workspaces by remember { mutableStateOf(workspaceStore.all()) }
+    var showWorkspacePicker by remember { mutableStateOf(false) }
+    var workspaceMessage by remember { mutableStateOf<String?>(null) }
     var activeProvider by remember { mutableStateOf(store.active()) }
-    var workspace by remember { mutableStateOf(context.getString(R.string.workspace_empty)) }
+    var workspace by remember { mutableStateOf(activeWorkspace.name) }
     var model by remember { mutableStateOf(activeProvider?.model ?: context.getString(R.string.provider_unconfigured)) }
     var sent by remember { mutableStateOf(listOf<ChatMessage>()) }
     var sending by remember { mutableStateOf(false) }
@@ -179,6 +177,21 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     ) { uri ->
         attachmentUri = uri
         attachmentName = uri?.lastPathSegment
+    }
+
+    val workspacePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching { workspaceStore.addFolder(uri) }
+                .onSuccess { selected ->
+                    activeWorkspace = selected
+                    workspace = selected.name
+                    workspaces = workspaceStore.all()
+                    workspaceMessage = "Workspace opened."
+                }
+                .onFailure { workspaceMessage = it.message ?: "The selected folder could not be opened." }
+        }
     }
 
     fun submit(text: String) {
@@ -204,6 +217,8 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 }
 
                 val provider = store.provider(providerConfig)
+                val registry = ToolRegistry().also { BuiltInTools(it) }
+                WorkspaceFileTools(context, activeWorkspace).register(registry)
                 val application = context.applicationContext as com.kestrel.app.KestrelApplication
                 val pluginManager = PluginManager(context, application.database.notes())
                 val loadedPlugins = pluginManager.registerEnabled(registry)
@@ -217,8 +232,8 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                         timezone = TimeZone.getDefault().id,
                         device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
                         androidVersion = android.os.Build.VERSION.RELEASE ?: "unknown",
-                        workspace = workspace,
-                        scope = "app-selected workspace",
+                        workspace = activeWorkspace.name,
+                        scope = if (activeWorkspace.isSandbox) "app sandbox" else "user-selected SAF folder",
                         permissionMode = permissionManager.mode.name,
                         planMode = permissionManager.mode == PermissionMode.PLAN,
                         replyLanguage = "Auto"
@@ -255,7 +270,11 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 agent.run(
                     messages = agentMessages,
                     model = providerConfig.model,
-                    context = ToolContext(sessionId = "local-chat", source = "chat")
+                    context = ToolContext(
+                        workspaceRoot = activeWorkspace.treeUri ?: workspaceStore.sandboxRoot(activeWorkspace)?.absolutePath,
+                        sessionId = "local-chat",
+                        source = "chat"
+                    )
                 ).collect { event ->
                     sent = sent + event
                 }
@@ -338,7 +357,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 AssistChip(
-                    onClick = {},
+                    onClick = { showWorkspacePicker = true },
                     label = { Text(workspace) },
                     leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) }
                 )
@@ -389,6 +408,56 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (showWorkspacePicker) {
+        ModalBottomSheet(onDismissRequest = { showWorkspacePicker = false }) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Switch workspace", style = MaterialTheme.typography.titleLarge)
+                workspaces.forEach { item ->
+                    ListItem(
+                        headlineContent = { Text(item.name) },
+                        supportingContent = {
+                            Text(if (item.isSandbox) "Stored inside Kestrel" else "System folder permission")
+                        },
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            runCatching { workspaceStore.switchTo(item.id) }
+                                .onSuccess { selected ->
+                                    activeWorkspace = selected
+                                    workspace = selected.name
+                                    workspaces = workspaceStore.all()
+                                    workspaceMessage = null
+                                    showWorkspacePicker = false
+                                }
+                                .onFailure { workspaceMessage = it.message ?: "Workspace could not be opened." }
+                    )
+                    Divider()
+                }
+                OutlinedButton(
+                    onClick = { workspacePicker.launch(null) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Open folder") }
+                Button(
+                    onClick = {
+                        runCatching { workspaceStore.createSandbox("Workspace ${workspaces.size + 1}") }
+                            .onSuccess { selected ->
+                                activeWorkspace = selected
+                                workspace = selected.name
+                                workspaces = workspaceStore.all()
+                                workspaceMessage = null
+                                showWorkspacePicker = false
+                            }
+                            .onFailure { workspaceMessage = it.message ?: "Workspace could not be created." }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Create in app") }
+                workspaceMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Spacer(Modifier.height(18.dp))
             }
         }
     }
