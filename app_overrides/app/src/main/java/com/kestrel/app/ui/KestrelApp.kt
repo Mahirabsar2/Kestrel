@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -85,6 +88,7 @@ fun KestrelTheme(content: @Composable () -> Unit) {
 fun KestrelApp() {
     val nav = rememberNavController()
     var drawer by remember { mutableStateOf(false) }
+    var drawerQuery by remember { mutableStateOf("") }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     LaunchedEffect(drawer) {
         if (drawer) drawerState.open() else drawerState.close()
@@ -131,6 +135,19 @@ fun KestrelApp() {
                             selectedIconColor = Color(0xFF292722)
                         )
                     )
+                    OutlinedTextField(
+                        value = drawerQuery,
+                        onValueChange = { drawerQuery = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.search)) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFFB9684E),
+                            unfocusedBorderColor = Color(0xFFE4DED5)
+                        )
+                    )
                     Text(
                         stringResource(R.string.drawer_section_workspace),
                         style = MaterialTheme.typography.labelSmall,
@@ -141,20 +158,21 @@ fun KestrelApp() {
                     listOf(
                         R.string.workspace_files to "files",
                         R.string.memory to "memory"
-                    ).forEach { (label, route) ->
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(label)) },
-                            selected = false,
-                            onClick = { nav.navigate(route); drawer = false },
-                            icon = {
-                                Icon(
-                                    if (route == "files") Icons.Default.FolderOpen else Icons.Default.BookmarkBorder,
-                                    contentDescription = null
-                                )
-                            },
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
+                    ).filter { drawerQuery.isBlank() || rootContext.getString(it.first).contains(drawerQuery, true) }
+                        .forEach { (label, route) ->
+                            NavigationDrawerItem(
+                                label = { Text(stringResource(label)) },
+                                selected = false,
+                                onClick = { nav.navigate(route); drawer = false; drawerQuery = "" },
+                                icon = {
+                                    Icon(
+                                        if (route == "files") Icons.Default.FolderOpen else Icons.Default.BookmarkBorder,
+                                        contentDescription = null
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
                     Text(
                         stringResource(R.string.drawer_section_tools),
                         style = MaterialTheme.typography.labelSmall,
@@ -172,14 +190,15 @@ fun KestrelApp() {
                         R.string.providers to "providers",
                         R.string.settings to "settings",
                         R.string.hooks to "hooks"
-                    ).forEach { (label, route) ->
-                        NavigationDrawerItem(
-                            label = { Text(stringResource(label)) },
-                            selected = false,
-                            onClick = { nav.navigate(route); drawer = false },
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
+                    ).filter { drawerQuery.isBlank() || rootContext.getString(it.first).contains(drawerQuery, true) }
+                        .forEach { (label, route) ->
+                            NavigationDrawerItem(
+                                label = { Text(stringResource(label)) },
+                                selected = false,
+                                onClick = { nav.navigate(route); drawer = false; drawerQuery = "" },
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
                     Spacer(Modifier.weight(1f))
                     Text(
                         "Custom models · Local workspace",
@@ -442,6 +461,15 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text("Kestrel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFF292722))
                             Text(stringResource(R.string.chat_subtitle), style = MaterialTheme.typography.labelSmall, color = Color(0xFF878278))
+                        }
+                        IconButton(onClick = {
+                            sent = emptyList()
+                            streamingText = ""
+                            message = ""
+                            attachmentName = null
+                            attachmentUri = null
+                        }, modifier = Modifier.size(42.dp)) {
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.new_chat), tint = Color(0xFF625E55))
                         }
                         IconButton(onClick = onSettings, modifier = Modifier.size(42.dp)) {
                             Icon(Icons.Default.Tune, contentDescription = stringResource(R.string.providers), tint = Color(0xFF625E55))
@@ -749,7 +777,7 @@ private fun KestrelMessageRow(item: ChatMessage) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.assistant_label), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF8A857B))
                 Spacer(Modifier.height(5.dp))
-                Text(item.content, color = Color(0xFF302D27), style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+                KestrelMessageBody(item.content)
             }
         }
         MessageRole.TOOL -> {
@@ -778,6 +806,54 @@ private fun KestrelMessageRow(item: ChatMessage) {
             Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF978B78), modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(9.dp))
             Text(item.content, style = MaterialTheme.typography.bodySmall, color = Color(0xFF827C71), lineHeight = 19.sp)
+        }
+    }
+}
+
+@Composable
+private fun KestrelMessageBody(content: String) {
+    val codeFence = "`````````"
+    val pattern = remember { Regex("(?s)" + codeFence + "([^\\n]*)\\n(.*?)" + codeFence) }
+    val matches = remember(content) { pattern.findAll(content).toList() }
+    if (matches.isEmpty()) {
+        Text(content, color = Color(0xFF302D27), style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            var cursor = 0
+            matches.forEach { match ->
+                val before = content.substring(cursor, match.range.first)
+                if (before.isNotBlank()) Text(before, color = Color(0xFF302D27), style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+                KestrelCodePanel(match.groupValues[1].trim().ifBlank { "Code" }, match.groupValues[2].trimEnd())
+                cursor = match.range.last + 1
+            }
+            val after = content.substring(cursor)
+            if (after.isNotBlank()) Text(after, color = Color(0xFF302D27), style = MaterialTheme.typography.bodyLarge, lineHeight = 25.sp)
+        }
+    }
+}
+
+@Composable
+private fun KestrelCodePanel(language: String, code: String) {
+    val clipboard = LocalClipboardManager.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(15.dp),
+        color = Color(0xFFF2F0EB),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE7E2DA))
+    ) {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Code, contentDescription = null, tint = Color(0xFF81796D), modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(7.dp))
+                Text(language, style = MaterialTheme.typography.labelSmall, color = Color(0xFF777168), modifier = Modifier.weight(1f))
+                TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.copy), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Divider(color = Color(0xFFE3DED5))
+            Text(code, Modifier.fillMaxWidth().padding(13.dp), fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp, color = Color(0xFF37342F))
         }
     }
 }
