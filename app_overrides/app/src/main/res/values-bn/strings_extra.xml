@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="language">ভাষা</string>
     <string name="language_system">সিস্টেমের ভাষা</string>
     <string name="language_english">ইংরেজি</string>
     <string name="language_bangla">বাংলা</string>
