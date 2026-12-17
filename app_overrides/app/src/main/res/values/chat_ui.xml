@@ -11,4 +11,5 @@
     <string name="working_label">Working…</string>
     <string name="workspace_chip">Workspace</string>
     <string name="model_chip">Model</string>
+    <string name="hooks">Hooks</string>
 </resources>
