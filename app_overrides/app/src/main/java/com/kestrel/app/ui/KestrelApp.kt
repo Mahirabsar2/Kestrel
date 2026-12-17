@@ -86,6 +86,7 @@ fun KestrelTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun KestrelApp() {
+    val rootContext = androidx.compose.ui.platform.LocalContext.current
     val nav = rememberNavController()
     var drawer by remember { mutableStateOf(false) }
     var drawerQuery by remember { mutableStateOf("") }
@@ -463,6 +464,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                             Text(stringResource(R.string.chat_subtitle), style = MaterialTheme.typography.labelSmall, color = Color(0xFF878278))
                         }
                         IconButton(onClick = {
+                            currentJob?.cancel()
                             sent = emptyList()
                             streamingText = ""
                             message = ""
