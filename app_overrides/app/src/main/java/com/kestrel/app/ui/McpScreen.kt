@@ -28,6 +28,7 @@ fun McpScreen(onBack: () -> Unit) {
     var url by remember { mutableStateOf("") }
     var headerName by remember { mutableStateOf("Authorization") }
     var headerValue by remember { mutableStateOf("") }
+    var allowInsecureLocal by remember { mutableStateOf(false) }
     var workingId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -67,6 +68,10 @@ fun McpScreen(onBack: () -> Unit) {
                 singleLine = true, visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = allowInsecureLocal, onCheckedChange = { allowInsecureLocal = it })
+                Text("Allow HTTP only for a trusted local network")
+            }
             Button(
                 enabled = name.isNotBlank() && url.isNotBlank() && workingId == null,
                 onClick = {
@@ -76,7 +81,8 @@ fun McpScreen(onBack: () -> Unit) {
                                 name = name,
                                 url = url,
                                 authHeaderName = headerName,
-                                authHeaderValue = headerValue
+                                authHeaderValue = headerValue,
+                                allowInsecureLocal = allowInsecureLocal
                             )
                             servers = store.all()
                             headerValue = ""
