@@ -47,6 +47,8 @@ jobs:
           gzip -t "$RUNNER_TEMP/KestrelProject.tar.gz"
           tar -tzf "$RUNNER_TEMP/KestrelProject.tar.gz" >/dev/null
           tar -xzf "$RUNNER_TEMP/KestrelProject.tar.gz" -C "$GITHUB_WORKSPACE"
+          # Apply reviewed source overrides after expanding the compressed project bundle.
+          cp -a app_overrides/. "$GITHUB_WORKSPACE/"
           # Patch two Kotlin compile issues in the packed source snapshot.
           python3 - <<'PY'
           from pathlib import Path
