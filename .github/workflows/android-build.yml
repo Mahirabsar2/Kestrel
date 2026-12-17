@@ -85,6 +85,15 @@ jobs:
               lines.insert(1, "")
               lines.insert(2, "import androidx.compose.foundation.isSystemInDarkTheme")
           p.write_text("\n".join(lines) + "\n")
+          p = Path("app/src/main/java/com/kestrel/app/security/PermissionManager.kt")
+          source = p.read_text()
+          plan_rule = "mode == PermissionMode.PLAN && risk == RiskLevel.READ -> true"
+          if plan_rule not in source:
+              needle = "mode == PermissionMode.AUTO_READ && risk == RiskLevel.READ -> true"
+              if needle not in source:
+                  raise SystemExit("Permission policy patch did not match expected AUTO_READ rule")
+              source = source.replace(needle, needle + "\\n        " + plan_rule, 1)
+              p.write_text(source)
           PY
           # Keep SDK 34 compatibility for the requested Android target baseline.
           sed -i 's/work = "2.10.0"/work = "2.9.1"/' gradle/libs.versions.toml
