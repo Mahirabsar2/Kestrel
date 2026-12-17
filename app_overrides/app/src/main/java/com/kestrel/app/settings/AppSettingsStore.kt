@@ -35,6 +35,12 @@ class AppSettingsStore(context: Context) {
 
     fun appearance(): String = prefs.getString("appearance", "system") ?: "system"
 
+    fun onboardingComplete(): Boolean = prefs.getBoolean("onboarding_complete", false)
+
+    fun completeOnboarding() {
+        prefs.edit().putBoolean("onboarding_complete", true).apply()
+    }
+
     fun autoMemoryEnabled(): Boolean = prefs.getBoolean("auto_memory_enabled", false)
 
     fun setAutoMemoryEnabled(enabled: Boolean) {
