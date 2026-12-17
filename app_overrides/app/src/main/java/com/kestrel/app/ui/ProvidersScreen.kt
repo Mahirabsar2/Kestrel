@@ -44,6 +44,7 @@ fun ProvidersScreen(onBack: () -> Unit) {
     var allowInsecureLocal by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(app.providerPresetLoadError) }
+    var diagnosis by remember { mutableStateOf<ProbeReport?>(null) }
     val scope = rememberCoroutineScope()
 
     fun providerForTest(): ModelProvider {
@@ -224,6 +225,77 @@ fun ProvidersScreen(onBack: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(R.string.save)) }
+
+            OutlinedButton(
+                enabled = !working && name.isNotBlank() && baseUrl.isNotBlank() && model.isNotBlank() &&
+                    (apiKey.isNotBlank() || selectedSavedId != null),
+                onClick = {
+                    scope.launch {
+                        working = true
+                        status = null
+                        diagnosis = null
+                        try {
+                            val saved = store.save(
+                                id = selectedSavedId,
+                                name = name,
+                                type = type,
+                                baseUrl = baseUrl,
+                                model = model,
+                                docsUrl = docsUrl,
+                                apiKey = apiKey,
+                                allowInsecureLocal = allowInsecureLocal
+                            )
+                            store.setActive(saved.id)
+                            selectedSavedId = saved.id
+                            savedProviders = store.all()
+                            apiKey = ""
+                            val storedKey = store.apiKey(saved).orEmpty()
+                            val factory: (CapabilityProfile) -> ModelProvider = { testedProfile ->
+                                val config = ProviderConfig(
+                                    baseUrl = saved.baseUrl,
+                                    apiKey = storedKey,
+                                    model = saved.model,
+                                    allowInsecureLocal = saved.allowInsecureLocal,
+                                    profile = testedProfile
+                                )
+                                if (saved.type == "anthropic") AnthropicCompatibleProvider(config)
+                                else OpenAICompatibleProvider(config)
+                            }
+                            val report = CapabilityProbeRunner(
+                                provider = factory(CapabilityProfile()),
+                                providerId = saved.id,
+                                model = saved.model,
+                                providerFactory = factory
+                            ).run()
+                            store.saveProfile(saved.id, saved.model, report.profile)
+                            diagnosis = report
+                            status = "Diagnosis completed. The capability profile was saved for this provider and model."
+                        } catch (e: Exception) {
+                            status = e.message ?: "Diagnosis could not finish. Check the provider settings and connection."
+                        } finally {
+                            working = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Run diagnosis") }
+
+            diagnosis?.let { report ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Provider capability profile", style = MaterialTheme.typography.titleMedium)
+                        Text("Fallback: ${report.fallback.name.replace('_', ' ')}")
+                        report.checks.forEach { check ->
+                            val label = when (check.passed) {
+                                true -> "PASS"
+                                false -> "NO"
+                                null -> "NOT TESTED"
+                            }
+                            Text("$label · ${check.id}: ${check.detail}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
 
             status?.let { message ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
