@@ -46,14 +46,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-enabled: true
       - name: Assemble Android Studio project source
         run: |
           cat bundle/archive/* > "$RUNNER_TEMP/KestrelProject.tar.gz"
           gzip -t "$RUNNER_TEMP/KestrelProject.tar.gz"
           tar -tzf "$RUNNER_TEMP/KestrelProject.tar.gz" >/dev/null
           tar -xzf "$RUNNER_TEMP/KestrelProject.tar.gz" -C "$GITHUB_WORKSPACE"
+          # WorkManager 2.9.1 supports the requested compileSdk 34 baseline.
+          sed -i 's/work = "2.10.0"/work = "2.9.1"/' gradle/libs.versions.toml
           chmod +x gradlew
           test -f gradle/wrapper/gradle-wrapper.jar
       - name: Unit tests
@@ -122,24 +122,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Checkout release history
-        id: checkout
-        continue-on-error: true
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: ${{ github.ref }}
-      - name: Download source archive for SHA-256 repositories
-        if: steps.checkout.outcome == 'failure'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          curl --fail --location --retry 3 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
-            --output "$RUNNER_TEMP/kestrel-source.tar.gz"
-          tar -xzf "$RUNNER_TEMP/kestrel-source.tar.gz" --strip-components=1 -C "$GITHUB_WORKSPACE"
       - name: Download release artifact
         env:
           GH_TOKEN: ${{ github.token }}
