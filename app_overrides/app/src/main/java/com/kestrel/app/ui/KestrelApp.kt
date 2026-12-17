@@ -160,6 +160,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
     var message by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
     val store = remember { ProviderSettingsStore(context) }
+    val sessionId = remember { java.util.UUID.randomUUID().toString() }
     val workspaceStore = remember { WorkspaceStore(context) }
     val scope = rememberCoroutineScope()
     val permissionManager = remember { PermissionManager(PermissionMode.ASK) }
@@ -222,8 +223,9 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 }
 
                 val provider = store.provider(providerConfig)
+                val application = context.applicationContext as com.kestrel.app.KestrelApplication
                 val registry = ToolRegistry().also { BuiltInTools(it) }
-                WorkspaceFileTools(context, activeWorkspace).register(registry)
+                WorkspaceFileTools(context, activeWorkspace, application.database.checkpoints()).register(registry)
                 val skillCommands = SkillCommandRepository(
                     context,
                     com.kestrel.app.workspace.WorkspaceFileAccess(context, activeWorkspace)
@@ -231,7 +233,6 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                 skillCommands.registerTools(registry)
                 val availableSkills = skillCommands.listSkills()
                 val availableCommands = skillCommands.listCommands()
-                val application = context.applicationContext as com.kestrel.app.KestrelApplication
                 val hookEngine = HookEngine(application.database.generic())
                 val memoryTools = MemoryTools(application.database.memories())
                 memoryTools.register(registry)
@@ -314,7 +315,7 @@ private fun ChatScreen(onMenu: () -> Unit, onSettings: () -> Unit) {
                     model = providerConfig.model,
                     context = ToolContext(
                         workspaceRoot = activeWorkspace.treeUri ?: workspaceStore.sandboxRoot(activeWorkspace)?.absolutePath,
-                        sessionId = "local-chat",
+                        sessionId = sessionId,
                         source = "chat"
                     )
                 ).collect { event ->
