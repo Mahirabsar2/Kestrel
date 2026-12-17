@@ -54,7 +54,12 @@ private val Indigo = Color(0xFF565FCF)
 @Composable
 fun KestrelTheme(content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val appearance = remember { com.kestrel.app.settings.AppSettingsStore(context).appearance() }
+    val dark = when (appearance) {
+        "dark" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+    }
     val scheme = if (android.os.Build.VERSION.SDK_INT >= 31) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (dark) {
@@ -122,9 +127,7 @@ fun KestrelApp() {
                 ChatScreen(onMenu = { drawer = true }, onSettings = { nav.navigate("providers") })
             }
             composable("providers") { ProvidersScreen(onBack = { nav.popBackStack() }) }
-            composable("settings") {
-                SimpleScreen(stringResource(R.string.settings), onBack = { nav.popBackStack() })
-            }
+            composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
             composable("files") { WorkspaceFilesScreen(onBack = { nav.popBackStack() }) }
             composable("memory") { MemoryScreen(onBack = { nav.popBackStack() }) }
             composable("skills") { SkillsCommandsScreen("skills", onBack = { nav.popBackStack() }) }
