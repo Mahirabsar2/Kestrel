@@ -1,4 +1,4 @@
-name: Android build
+name: Android release
 on:
   push:
     branches: [main, 'release/**']
@@ -6,17 +6,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: Build type
-        type: choice
-        options: [debug, release]
-        default: debug
-        required: true
 permissions:
   contents: read
 concurrency:
-  group: kestrel-${{ github.ref }}
+  group: kestrel-release-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
@@ -47,16 +40,7 @@ jobs:
           gzip -t "$RUNNER_TEMP/KestrelProject.tar.gz"
           tar -tzf "$RUNNER_TEMP/KestrelProject.tar.gz" >/dev/null
           tar -xzf "$RUNNER_TEMP/KestrelProject.tar.gz" -C "$GITHUB_WORKSPACE"
-          # Apply reviewed source overrides after expanding the compressed project bundle.
           cp -a app_overrides/. "$GITHUB_WORKSPACE/"
-          # The distributable build keeps integrations local/provider-only; remove external-service and cross-app automation surfaces.
-          rm -f \
-            app/src/main/java/com/kestrel/app/mcp/McpClient.kt \
-            app/src/main/java/com/kestrel/app/mcp/McpServerRegistry.kt \
-            app/src/main/java/com/kestrel/app/ui/McpScreen.kt \
-            app/src/main/java/com/kestrel/app/automation/KestrelAccessibilityService.kt \
-            app/src/main/res/xml/accessibility_service_config.xml
-          # Patch two Kotlin compile issues in the packed source snapshot.
           python3 - <<'PY'
           from pathlib import Path
           p = Path("app/src/main/java/com/kestrel/app/ui/KestrelApp.kt")
@@ -75,41 +59,11 @@ jobs:
               source = source.replace(needle, needle + "\n        " + plan_rule, 1)
               p.write_text(source)
           PY
-          # Keep SDK 34 compatibility for the requested Android target baseline.
           sed -i 's/work = "2.10.0"/work = "2.9.1"/' gradle/libs.versions.toml
-          # Android resource names cannot be Java reserved words.
           find app/src/main/res -path '*/values*/strings.xml' -exec sed -i 's/name="continue"/name="continue_action"/g; s/name="import"/name="import_action"/g' {} +
-          echo "=== App source files relevant to agent/tool surfaces ==="
-          find app/src/main/java/com/kestrel/app -type f -name '*.kt' | sort | grep -Ei 'agent|tool|mcp|plugin|access|command|schedule' || true
-          for f in $(find app/src/main/java/com/kestrel/app -type f -name '*.kt' | grep -Ei 'AgentLoop|ToolRegistry|Accessibility|Mcp|Plugin|Command|Schedule' | sort); do
-            echo "=== $f ==="
-            sed -n '1,220p' "$f"
-          done
-          echo "=== Android manifest ==="
-          sed -n '1,240p' app/src/main/AndroidManifest.xml
-          echo "=== UI routes ==="
-          grep -nE 'listOf\(|composable\(' app/src/main/java/com/kestrel/app/ui/KestrelApp.kt || true
-          echo "=== Provider compile context ==="
-          nl -ba app/src/main/java/com/kestrel/app/provider/ModelProvider.kt | sed -n '98,108p'
-          echo "=== Compose theme imports ==="
-          nl -ba app/src/main/java/com/kestrel/app/ui/KestrelApp.kt | sed -n '1,48p'
-          echo "=== Core unit tests ==="
-          nl -ba app/src/test/java/com/kestrel/app/CoreTests.kt | sed -n '1,100p'
-          echo "=== Permission policy sources ==="
-          find app/src/main/java/com/kestrel/app -type f -name '*.kt' -print0 | xargs -0 grep -nE 'PermissionPlan|permissionPlan|PlanMode|READ_ONLY|READ_WRITE|AutoApprove|ApprovalMode' || true
           chmod +x gradlew
           test -f gradle/wrapper/gradle-wrapper.jar
-      - name: Package extracted project source for verification
-        run: |
-          tar -czf "$RUNNER_TEMP/kestrel-source-snapshot.tar.gz" \
-            --exclude='./.git' --exclude='./.gradle' --exclude='**/build' .
-      - name: Upload extracted source snapshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: kestrel-source-snapshot
-          path: ${{ runner.temp }}/kestrel-source-snapshot.tar.gz
-          retention-days: 3
-          compression-level: 0
+          echo "Release variant is the only APK variant built or uploaded."
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
       - name: Lint
@@ -123,8 +77,8 @@ jobs:
           path: app/build/reports/lint-results-debug.html
           if-no-files-found: ignore
           retention-days: 14
-      - name: Configure optional signing
-        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.build_type == 'release'
+      - name: Configure optional release signing
+        if: always()
         env:
           KEYSTORE_BASE64: ${{ secrets.KESTREL_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.KESTREL_KEYSTORE_PASSWORD }}
@@ -137,28 +91,29 @@ jobs:
             echo "KESTREL_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
             echo "KESTREL_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "KESTREL_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+            echo "Using the configured release keystore."
           else
-            echo "::warning::One or more release signing secrets are missing; using the debug key."
+            echo "::warning::Release signing secrets are missing; this release-variant APK will be signed with the debug key and is not Play Store-ready."
           fi
-      - name: Build debug APK
-        if: github.event.inputs.build_type != 'release' && !startsWith(github.ref, 'refs/tags/v')
-        run: ./gradlew assembleDebug
-      - name: Build release APK
-        if: github.event.inputs.build_type == 'release' || startsWith(github.ref, 'refs/tags/v')
+      - name: Build release APK only
         run: ./gradlew assembleRelease
-      - name: Upload debug APK
-        if: github.event.inputs.build_type != 'release' && !startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v4
-        with:
-          name: kestrel-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14
+      - name: Verify release APK
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          sha256sum "$APK" > "$RUNNER_TEMP/kestrel-release-SHA256SUMS.txt"
       - name: Upload release APK
-        if: github.event.inputs.build_type == 'release' || startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
           name: kestrel-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+      - name: Upload release checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-release-checksum
+          path: ${{ runner.temp }}/kestrel-release-SHA256SUMS.txt
           retention-days: 14
       - name: Upload test reports on failure
         if: failure()
@@ -176,13 +131,17 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download release artifact
+      - name: Download release APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name kestrel-release-apk --dir release-assets
-      - name: Create checksum
-        run: cd release-assets && sha256sum *.apk > SHA256SUMS.txt
+      - name: Download checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name kestrel-release-checksum --dir release-checksum
       - uses: softprops/action-gh-release@v2
         with:
-          files: release-assets/*
+          files: |
+            release-assets/app-release.apk
+            release-checksum/kestrel-release-SHA256SUMS.txt
           generate_release_notes: true
