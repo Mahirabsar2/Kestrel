@@ -103,11 +103,13 @@ class ScheduledRunWorker(context: Context, params: WorkerParameters) : Coroutine
         } else {
             app.database.generic().insertSchedule(schedule.copy(enabled = false, nextRunAt = null))
         }
+        ScheduleManager(applicationContext).recordResult(schedule.id, response.message.content)
         showNotification(schedule.name, response.message.content)
         return Result.success()
     }
 
     private suspend fun notifyAndReschedule(schedule: ScheduleEntity, message: String): Result {
+        ScheduleManager(applicationContext).recordResult(schedule.id, message)
         showNotification(schedule.name, message)
         val nextRun = nextRunAt(schedule)
         if (nextRun != null) {
