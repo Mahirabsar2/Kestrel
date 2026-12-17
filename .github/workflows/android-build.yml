@@ -57,37 +57,34 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p = Path("app/src/main/java/com/kestrel/app/provider/ModelProvider.kt")
-          s = p.read_text()
-          old = (
-              "        val turns = req.messages.filter { it.role != MessageRole.SYSTEM }.map { m -> mapOf(\"role\" to if (m.role == MessageRole.ASSISTANT) \"assistant\" else \"user\", \"content\" to m.content) }\\n"
-              "        val payload = Json.encodeToString(JsonObject.serializer(), buildJsonObject { put(\"model\", req.model); put(\"max_tokens\", req.maxOutputTokens); put(\"system\", system); put(\"messages\", Json.parseToJsonElement(Json.encodeToString(turns))) })"
-          )
-          new = (
-              "        val turnsJson = buildJsonArray {\\n"
-              "            req.messages.filter { it.role != MessageRole.SYSTEM }.forEach { m ->\\n"
-              "                add(buildJsonObject {\\n"
-              "                    put(\"role\", if (m.role == MessageRole.ASSISTANT) \"assistant\" else \"user\")\\n"
-              "                    put(\"content\", m.content)\\n"
-              "                })\\n"
-              "            }\\n"
-              "        }\\n"
-              "        val payload = buildJsonObject {\\n"
-              "            put(\"model\", req.model)\\n"
-              "            put(\"max_tokens\", req.maxOutputTokens)\\n"
-              "            put(\"system\", system)\\n"
-              "            put(\"messages\", turnsJson)\\n"
-              "        }.toString()"
-          )
-          if old in s:
-              s = s.replace(old, new)
-          elif "val turnsJson = buildJsonArray" not in s:
+          lines = p.read_text().splitlines()
+          idx = next((i for i, line in enumerate(lines) if "val turns = req.messages" in line), None)
+          if idx is not None:
+              lines[idx:idx + 2] = [
+                  '        val turnsJson = buildJsonArray {',
+                  '            req.messages.filter { it.role != MessageRole.SYSTEM }.forEach { m ->',
+                  '                add(buildJsonObject {',
+                  '                    put("role", if (m.role == MessageRole.ASSISTANT) "assistant" else "user")',
+                  '                    put("content", m.content)',
+                  '                })',
+                  '            }',
+                  '        }',
+                  '        val payload = buildJsonObject {',
+                  '            put("model", req.model)',
+                  '            put("max_tokens", req.maxOutputTokens)',
+                  '            put("system", system)',
+                  '            put("messages", turnsJson)',
+                  '        }.toString()'
+              ]
+          elif not any("val turnsJson = buildJsonArray" in line for line in lines):
               raise SystemExit("Anthropic JSON payload patch did not match expected source")
-          p.write_text(s)
+          p.write_text("\\n".join(lines) + "\\n")
           p = Path("app/src/main/java/com/kestrel/app/ui/KestrelApp.kt")
-          s = p.read_text()
-          if "import androidx.compose.foundation.isSystemInDarkTheme" not in s:
-              s = s.replace("package com.kestrel.app.ui\\n", "package com.kestrel.app.ui\\n\\nimport androidx.compose.foundation.isSystemInDarkTheme\\n", 1)
-          p.write_text(s)
+          lines = p.read_text().splitlines()
+          if not any("import androidx.compose.foundation.isSystemInDarkTheme" in line for line in lines):
+              lines.insert(1, "")
+              lines.insert(2, "import androidx.compose.foundation.isSystemInDarkTheme")
+          p.write_text("\\n".join(lines) + "\\n")
           PY
           # Keep SDK 34 compatibility for the requested Android target baseline.
           sed -i 's/work = "2.10.0"/work = "2.9.1"/' gradle/libs.versions.toml
