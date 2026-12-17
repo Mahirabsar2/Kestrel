@@ -70,11 +70,18 @@ class HookEngine(private val dao: GenericDao) {
 
     private fun matchesTool(pattern: String, name: String): Boolean {
         if (pattern == name || pattern == "*") return true
-        return runCatching {
-            val regex = "^" + Regex.escape(pattern)
-                .replace("\\*", ".*")
-                .replace("\\?", ".") + "$"
-            Regex(regex, RegexOption.IGNORE_CASE).matches(name)
-        }.getOrDefault(pattern.equals(name, true))
+        val expression = buildString {
+            append("^")
+            pattern.forEach { character ->
+                when (character) {
+                    '*' -> append(".*")
+                    '?' -> append(".")
+                    else -> append(Regex.escape(character.toString()))
+                }
+            }
+            append("$")
+        }
+        return runCatching { Regex(expression, RegexOption.IGNORE_CASE).matches(name) }
+            .getOrDefault(pattern.equals(name, true))
     }
 }
