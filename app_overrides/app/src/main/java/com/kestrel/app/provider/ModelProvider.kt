@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.*
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
@@ -19,6 +20,8 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLHandshakeException
 import kotlin.random.Random
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 sealed class ProviderError(message: String, val suggestion: String, cause: Throwable? = null) : Exception(message, cause) {
     class DnsFailure(c: Throwable? = null) : ProviderError("Host not found. Check the base URL and internet access.", "Check the URL and internet connection.", c)
@@ -157,6 +160,45 @@ private fun decodeTextProtocol(message: ChatMessage): ChatMessage {
     }
     return message.copy(content = parsed.text, toolCalls = message.toolCalls + calls)
 }
+
+
+/** OkHttp callback execution is linked to coroutine cancellation so Stop cancels the network call. */
+private suspend fun executeProviderCall(client: OkHttpClient, request: Request): String =
+    suspendCancellableCoroutine { continuation ->
+        val call = client.newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, error: IOException) {
+                if (continuation.isActive) {
+                    continuation.resumeWithException(mapNetworkError(error))
+                }
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    val body = response.use { result ->
+                        val content = result.body?.string().orEmpty()
+                        if (!result.isSuccessful) {
+                            throw ProviderCompatibility.mapHttpError(
+                                result.code,
+                                content,
+                                result.header("Retry-After")
+                            )
+                        }
+                        if (content.isBlank()) throw ProviderError.EmptyResponse()
+                        content
+                    }
+                    if (continuation.isActive) continuation.resume(body)
+                } catch (error: Exception) {
+                    if (continuation.isActive) {
+                        continuation.resumeWithException(
+                            if (error is ProviderError) error else mapNetworkError(error)
+                        )
+                    }
+                }
+            }
+        })
+    }
 
 class OpenAICompatibleProvider(private val config: ProviderConfig) : ModelProvider {
     private val client = OkHttpClient.Builder()
@@ -351,22 +393,7 @@ class OpenAICompatibleProvider(private val config: ProviderConfig) : ModelProvid
         throw last ?: ProviderError.NotFound()
     }
 
-    private suspend fun executeRequest(request: Request): String = withContext(Dispatchers.IO) {
-        try {
-            client.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    throw ProviderCompatibility.mapHttpError(response.code, body, response.header("Retry-After"))
-                }
-                if (body.isBlank()) throw ProviderError.EmptyResponse()
-                body
-            }
-        } catch (e: ProviderError) {
-            throw e
-        } catch (e: Exception) {
-            throw mapNetworkError(e)
-        }
-    }
+    private suspend fun executeRequest(request: Request): String = executeProviderCall(client, request)
 }
 
 class AnthropicCompatibleProvider(private val config: ProviderConfig) : ModelProvider {
@@ -579,20 +606,7 @@ class AnthropicCompatibleProvider(private val config: ProviderConfig) : ModelPro
     private fun asBlocks(element: JsonElement): List<JsonElement> =
         if (element is JsonArray) element.toList() else listOf(buildJsonObject { put("type", "text"); put("text", (element as? JsonPrimitive)?.contentOrNull.orEmpty()) })
 
-    private suspend fun executeRequest(request: Request): String = withContext(Dispatchers.IO) {
-        try {
-            client.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) throw ProviderCompatibility.mapHttpError(response.code, body, response.header("Retry-After"))
-                if (body.isBlank()) throw ProviderError.EmptyResponse()
-                body
-            }
-        } catch (e: ProviderError) {
-            throw e
-        } catch (e: Exception) {
-            throw mapNetworkError(e)
-        }
-    }
+    private suspend fun executeRequest(request: Request): String = executeProviderCall(client, request)
 }
 
 private fun anthropicMessagesUrl(baseUrl: String): String {
