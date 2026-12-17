@@ -1,5 +1,6 @@
 package com.kestrel.app.provider
 
+import com.kestrel.app.model.ToolCall
 import kotlinx.serialization.json.*
 import java.util.UUID
 
