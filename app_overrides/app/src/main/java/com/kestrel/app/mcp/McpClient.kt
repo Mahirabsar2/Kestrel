@@ -19,7 +19,8 @@ data class McpServerConfig(
     val url: String,
     val authHeader: String? = null,
     val authHeaderName: String = "Authorization",
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val allowInsecureLocal: Boolean = false
 )
 
 data class McpToolDescriptor(
