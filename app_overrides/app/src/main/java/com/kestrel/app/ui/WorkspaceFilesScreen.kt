@@ -77,7 +77,7 @@ fun WorkspaceFilesScreen(onBack: () -> Unit) {
                         }) { Text("Up") }
                     }
                     IconButton(onClick = { refresh() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.refresh))
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
                 }
             )
