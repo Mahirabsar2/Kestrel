@@ -1,5 +1,7 @@
 package com.kestrel.app.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +33,8 @@ fun SettingsScreen(onBack: () -> Unit) {
     var allowedTools by remember { mutableStateOf(store.alwaysAllowedTools().toList().sorted()) }
     var appearance by remember { mutableStateOf(store.appearance()) }
     var autoMemory by remember { mutableStateOf(store.autoMemoryEnabled()) }
+    val automationPrefs = remember { context.getSharedPreferences("kestrel_automation", android.content.Context.MODE_PRIVATE) }
+    var automationEnabled by remember { mutableStateOf(automationPrefs.getBoolean("enabled", false)) }
     var status by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
@@ -151,6 +155,31 @@ fun SettingsScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            Divider()
+            Text(stringResource(R.string.automation_title), style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.automation_enabled))
+                    Text(
+                        stringResource(R.string.automation_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = automationEnabled,
+                    onCheckedChange = {
+                        automationEnabled = it
+                        automationPrefs.edit().putBoolean("enabled", it).apply()
+                        status = context.getString(if (it) R.string.automation_status_enabled else R.string.automation_status_disabled)
+                    }
+                )
+            }
+            OutlinedButton(
+                onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.automation_open_settings)) }
 
             Divider()
             Text("Appearance", style = MaterialTheme.typography.titleLarge)
