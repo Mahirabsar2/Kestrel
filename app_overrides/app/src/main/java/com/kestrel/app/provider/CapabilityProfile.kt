@@ -32,7 +32,7 @@ object ProviderFallbackLadder {
     fun choose(profile: CapabilityProfile): ProviderFallbackLevel = when {
         profile.nativeTools && profile.systemRole && profile.toolRole ->
             ProviderFallbackLevel.NATIVE_TOOLS
-        profile.nativeTools && (profile.systemRole || !profile.systemRole || !profile.toolRole) ->
+        profile.nativeTools ->
             ProviderFallbackLevel.NATIVE_WITH_ROLE_WORKAROUNDS
         profile.textProtocolWorks -> ProviderFallbackLevel.TEXT_TOOL_PROTOCOL
         else -> ProviderFallbackLevel.CHAT_ONLY
