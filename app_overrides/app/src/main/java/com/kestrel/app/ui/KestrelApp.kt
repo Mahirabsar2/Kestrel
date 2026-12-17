@@ -812,7 +812,7 @@ private fun KestrelMessageRow(item: ChatMessage) {
 
 @Composable
 private fun KestrelMessageBody(content: String) {
-    val codeFence = "`````````"
+    val codeFence = "```"
     val pattern = remember { Regex("(?s)" + codeFence + "([^\\n]*)\\n(.*?)" + codeFence) }
     val matches = remember(content) { pattern.findAll(content).toList() }
     if (matches.isEmpty()) {
