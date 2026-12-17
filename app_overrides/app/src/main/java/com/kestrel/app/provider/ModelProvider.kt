@@ -2,7 +2,7 @@ package com.kestrel.app.provider
 
 import android.os.Build
 import com.kestrel.app.model.*
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.ExperimentalCoroutinesApi\nimport kotlinx.coroutines.channels.awaitClose\nimport kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -414,12 +414,65 @@ class AnthropicCompatibleProvider(private val config: ProviderConfig) : ModelPro
         )
     }
 
-    override fun stream(req: ChatRequest): Flow<ChatChunk> = flow {
-        // Fallback to one complete response when a provider's streaming profile has not been verified.
-        val result = complete(req.copy(stream = false))
-        if (result.message.content.isNotEmpty()) emit(ChatChunk(text = result.message.content))
-        if (result.message.toolCalls.isNotEmpty()) emit(ChatChunk(toolCalls = result.message.toolCalls))
-        emit(ChatChunk(finished = true))
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun stream(req: ChatRequest): Flow<ChatChunk> = channelFlow {
+        if (!config.profile.streaming) {
+            val result = complete(req.copy(stream = false))
+            if (result.message.content.isNotEmpty()) trySend(ChatChunk(text = result.message.content))
+            if (result.message.toolCalls.isNotEmpty()) trySend(ChatChunk(toolCalls = result.message.toolCalls))
+            trySend(ChatChunk(finished = true))
+            return@channelFlow
+        }
+        ensureAllowedUrl(config)
+        val payload = requestBody(req, streaming = true)
+        withContext(Dispatchers.IO) {
+            try {
+                val request = Request.Builder()
+                    .url(anthropicMessagesUrl(config.baseUrl))
+                    .header("x-api-key", config.apiKey)
+                    .header("anthropic-version", "2023-06-01")
+                    .header("User-Agent", providerUserAgent())
+                    .header("Accept", "text/event-stream")
+                    .post(payload.toRequestBody("application/json".toMediaType()))
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        val errorBody = response.body?.string().orEmpty()
+                        throw ProviderCompatibility.mapHttpError(
+                            response.code, errorBody, response.header("Retry-After")
+                        )
+                    }
+                    val source = response.body?.source() ?: throw ProviderError.EmptyResponse()
+                    val accumulator = AnthropicStreamAccumulator()
+                    var eventName = ""
+                    var finished = false
+                    while (!source.exhausted() && !finished) {
+                        val line = source.readUtf8Line() ?: break
+                        when {
+                            line.startsWith(":") -> Unit
+                            line.startsWith("event:") -> eventName = line.removePrefix("event:").trim()
+                            line.startsWith("data:") -> {
+                                val data = line.removePrefix("data:").trimStart()
+                                val delta = accumulator.acceptEvent(eventName, data)
+                                if (delta != null) {
+                                    if (delta.text.isNotEmpty() || delta.toolCalls.isNotEmpty() || delta.done) {
+                                        trySend(ChatChunk(delta.text, delta.toolCalls, delta.done))
+                                    }
+                                    finished = delta.done
+                                }
+                            }
+                            line.isBlank() -> eventName = ""
+                        }
+                    }
+                    if (!finished) {
+                        val finalChunk = accumulator.finish()
+                        trySend(ChatChunk(toolCalls = finalChunk.toolCalls, finished = true))
+                    }
+                }
+            } catch (error: Exception) {
+                close(mapNetworkError(error))
+            }
+        }
     }
 
     override suspend fun listModels(): List<ModelInfo> {
