@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_subtitle">आपका स्मार्ट वर्कस्पेस सहायक</string>
+    <string name="chat_disclaimer">Kestrel से गलती हो सकती है। ज़रूरी जानकारी जाँच लें।</string>
+    <string name="drawer_subtitle">आपका AI वर्कस्पेस</string>
+    <string name="drawer_section_workspace">वर्कस्पेस</string>
+    <string name="drawer_section_tools">टूल</string>
+    <string name="drawer_section_settings">प्राथमिकताएँ</string>
+    <string name="assistant_label">KESTREL</string>
+    <string name="tool_result_label">टूल परिणाम</string>
+    <string name="working_label">काम हो रहा है…</string>
+    <string name="workspace_chip">वर्कस्पेस</string>
+    <string name="model_chip">मॉडल</string>
+    <string name="hooks">हुक</string>
+</resources>

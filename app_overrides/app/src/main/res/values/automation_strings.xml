@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="automation_title">App automation</string>
+    <string name="automation_enabled">Allow Kestrel to use Android Accessibility</string>
+    <string name="automation_help">This switch and Android Accessibility must both be enabled. Every action still requires approval.</string>
+    <string name="automation_open_settings">Open Android Accessibility settings</string>
+    <string name="automation_status_enabled">Kestrel automation is enabled. Enable Kestrel in Android Accessibility settings too.</string>
+    <string name="automation_status_disabled">Kestrel automation is disabled.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_subtitle">A thoughtful workspace assistant</string>
+    <string name="chat_disclaimer">Kestrel can make mistakes. Check important details.</string>
+    <string name="drawer_subtitle">Your AI workspace</string>
+    <string name="drawer_section_workspace">WORKSPACE</string>
+    <string name="drawer_section_tools">TOOLS</string>
+    <string name="drawer_section_settings">PREFERENCES</string>
+    <string name="assistant_label">KESTREL</string>
+    <string name="tool_result_label">TOOL RESULT</string>
+    <string name="working_label">Working…</string>
+    <string name="workspace_chip">Workspace</string>
+    <string name="model_chip">Model</string>
+    <string name="hooks">Hooks</string>
+</resources>

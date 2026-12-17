@@ -71,16 +71,6 @@ class AgentLoop(
                 }
 
                 val definition = tool.definition
-                if (definition.risk == RiskLevel.EXTERNAL || definition.risk == RiskLevel.DANGEROUS) {
-                    val restricted = ChatMessage(
-                        MessageRole.TOOL,
-                        "This build does not execute external-service or dangerous tools. The action was blocked before it ran.",
-                        toolCallId = call.id
-                    )
-                    transcript += restricted
-                    emit(restricted)
-                    continue
-                }
                 if (!permission(call.name, definition.risk, call.arguments)) {
                     val denied = ChatMessage(
                         MessageRole.TOOL,

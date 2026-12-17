@@ -175,9 +175,12 @@ fun McpScreen(onBack: () -> Unit) {
                                         workingId = server.id
                                         try {
                                             val config = store.config(server)
-                                            store.test(server)
-                                            val tools = com.kestrel.app.mcp.McpClient().listAllTools(config)
-                                            status = "Connected to ${server.name}; ${tools.size} tools advertised. Tools are loaded when a chat starts."
+                                            val client = com.kestrel.app.mcp.McpClient()
+                                            client.initialize(config)
+                                            val tools = client.listAllTools(config)
+                                            val resources = client.listResources(config)
+                                            val prompts = client.listPrompts(config)
+                                            status = "Connected to ${server.name}: ${tools.size} tools, ${resources.size} resources, ${prompts.size} prompts advertised. Tools are loaded when a chat starts."
                                         } catch (error: Exception) {
                                             status = error.message ?: "MCP connection failed. Check the endpoint and token."
                                         } finally {
